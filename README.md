@@ -1,6 +1,6 @@
 # Triad
 
-Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the triangle vortex and the Apricot palette. Both microphone capture and flash accents start off.
+Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the Hexagon Tunnel scene and the Apricot palette. Both microphone capture and flash accents start off.
 
 ## Run locally
 

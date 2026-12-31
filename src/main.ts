@@ -27,7 +27,7 @@ const palette = new Palette()
 const picker = byId('palette')
 const choices = byId<HTMLElement>('palettes')
 
-let scene: Scene = 'triangles'
+let scene = document.querySelector<HTMLButtonElement>('[data-scene][aria-pressed="true"]')!.dataset.scene as Scene
 let start = 0
 let spin = 0
 let previousBeat = -1
