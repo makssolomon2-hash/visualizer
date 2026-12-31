@@ -6,7 +6,7 @@ Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript 
 
 Use Node.js 24 and npm. From this folder, run `npm ci` and then `npm run dev`. Open the loopback address that Vite prints. The browser needs WebGL2. Use a localhost address or HTTPS for audio access.
 
-- `npm test` checks source switching, audio analysis, cue isolation, scheduled changes, timing, geometry and palette transitions.
+- `npm test` checks playback controls, source switching, audio analysis, cue isolation, scheduled changes, timing, geometry and palette transitions.
 - `npm run build` type-checks and builds the production app in `dist/`.
 - `npm run preview` serves the production build locally.
 - `npm run portable` also creates `dist/Triad.html`, a self-contained copy you can open directly in a browser. If the browser blocks audio capture from local files, use the local server.
@@ -36,16 +36,31 @@ The current source keeps driving the visuals while you pick a replacement. If yo
 
 Press **P** again on the controller to focus the existing output. Close the output window to end projection without stopping the controller. Keep the controller page open while playing. Closing or reloading it ends the output and releases the audio input.
 
+## Control movement during a set
+
+The playback buttons apply to all scenes on both screens. Motion and Pulse start on. Flash starts off.
+
+| What you want | Control |
+| --- | --- |
+| Freeze the current frame | Press **K** or click **Pause**. Press it again to resume from that position. |
+| Keep moving without pulses | Turn **Pulse** off with **U**. Rotation and travel continue. Beat accents, bass expansion, kick pulses and brightness changes stop. |
+| Pulse in place | Leave **Pulse** on and turn **Motion** off with **R**. The beat still drives expansion while rotation and travel hold still. |
+| Cut the audience screen to black | Press **B**. Press it again to restore the visual. |
+
+Pause holds animation and palette fades. The beat clock and any active audio analysis stay running, so pulses are in time when you resume. Scheduled cues wait for the next selected beat or bar after you resume. You can still choose scenes and colors manually while paused. If both Motion and Pulse are off, press **K** to restart both.
+
+Turning off Pulse also turns off Flash. To bring back flashes, enable Pulse and then press **L**.
+
 ## Cue a change from the laptop
 
-Keep the controller window focused. Press **?** or click the keyboard icon to see the shortcuts. **1–6** switch scenes immediately in normal operation.
+**Cue** lets you try scenes and colors without changing what the audience sees. Press **Q** to start a preview. Press **Q** again to cancel it. Keep the controller window focused. Press **?** or click the keyboard icon to see the shortcuts. Outside Cue, **1–6** switch scenes immediately.
 
 1. Press **Shift + 4** to preview Bloom while the audience continues seeing the current scene. You can also press **Q** or click **Cue** to start with a copy of the live scene.
 2. Try different scenes with **1–6** or **← / →**. Press **C** to change the preview palette. The Live and Cue labels show both choices.
 3. Use **Space** to send the preview live immediately, **Enter** to wait for the next beat, or **Shift + Enter** to wait for the next four-beat bar. The highlighted control shows the selected timing.
 4. Press **Esc** to discard the preview and any pending change. Choosing a different scene or palette also clears a scheduled change so you can check your edit before sending it live.
 
-With Output connected, the laptop previews the cue full-size and the small monitor shows the live scene. Without Output, the main canvas stays live and the small monitor previews the cue. Taking a cue preserves its animation and palette fade. The audio source, BPM, audio settings and flash switch affect both views.
+With Output connected, the laptop previews the cue full-size and the small monitor shows the live scene. Without Output, the main canvas stays live and the small monitor previews the cue. Taking a cue preserves its animation and palette fade. Audio, tempo and playback controls affect both views.
 
 Scheduled changes follow BPM edits. A manual downbeat sync or a new Auto Sync lock counts as a downbeat, including for a queued bar. For a precise bar change, use **S** on beat one before scheduling.
 
@@ -65,9 +80,9 @@ Use the six scene buttons or press a number key. The current BPM, beat grid and 
 
 | Key | Scene | Motion |
 | --- | --- | --- |
-| 1 | Triangle vortex | Five nested triangles turn and expand. |
-| 2 | Orbital rings | Open rings rotate in opposite directions around a pulsing core. |
-| 3 | Hexagon tunnel | Alternating hexagons expand out of the center. |
+| 1 | Hexagon tunnel | Alternating hexagons expand out of the center. |
+| 2 | Triangle vortex | Five nested triangles turn and expand. |
+| 3 | Orbital rings | Open rings rotate in opposite directions around a pulsing core. |
 | 4 | Bloom | Eight overlapping circles form a rotating flower that opens with the bass. |
 | 5 | Waves | Nine ribbons bend across the screen and swell on each beat. |
 | 6 | Iris | Sixteen curved blades spiral around a pulsing aperture. |
@@ -85,6 +100,9 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | Space | Take the preview live now. |
 | Enter / Shift + Enter | Take on the next beat or bar. |
 | Esc | Close an open menu or cancel the cue. |
+| K | Pause or resume visual playback. |
+| R | Toggle rotation and travel. |
+| U | Toggle beat and audio pulses. |
 | B | Black out or restore the live output. |
 | T | Tap tempo. Tap twice or more to set the BPM. |
 | S | Sync the downbeat to this instant without resetting the rotation. |
@@ -110,6 +128,7 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/palettes.ts` blends color pairs and applies audio brightness and flash accents once per frame for both displays.
 - `src/renderer.ts` generates paired vertices in a WebGL2 vertex shader. One instanced triangle strip draw renders a scene. The canvas adapts to sustained low frame rates.
 - `src/timing.ts` provides the tempo clock, tap estimator and flash rate limit.
+- `src/playback.ts` controls pause, motion and pulses while the beat clock continues to run.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
 - `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.

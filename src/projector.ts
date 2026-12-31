@@ -1,4 +1,6 @@
-import { Geometry, type Scene } from './geometry.ts'
+import { Geometry } from './geometry.ts'
+import type { Look } from './cues.ts'
+import type { Playback } from './playback.ts'
 import { createRenderer } from './renderer.ts'
 
 // The popup inherits the controller's origin, including in the portable file.
@@ -114,11 +116,10 @@ export class Projector {
     }
   }
 
-  draw(scene: Scene, motion: number, beat: number, spin: number,
-       bass: number, mids: number, kick: number, ink: Float32Array) {
+  draw(look: Look, playback: Playback) {
     if (!this.renderer || this.driver === window) return
     if (this.blackedOut) return this.renderer.blackout()
-    this.mesh.compose(scene, this.width, this.height, motion, beat, spin, bass, mids, kick)
-    this.renderer.draw(this.mesh, ink)
+    playback.compose(this.mesh, look, this.width, this.height)
+    this.renderer.draw(this.mesh, look.palette.ink)
   }
 }

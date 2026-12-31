@@ -27,8 +27,13 @@ export class Palette {
     return palette
   }
 
-  select(index: number, now: number) {
+  select(index: number, now: number, immediate = false) {
     this.index = (index % palettes.length + palettes.length) % palettes.length
+    if (immediate) {
+      this.base.set(palettes[this.index].colors)
+      this.changedAt = -Infinity
+      return
+    }
     this.from.set(this.base)
     this.changedAt = now
   }

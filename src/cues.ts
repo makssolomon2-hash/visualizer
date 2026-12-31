@@ -61,9 +61,9 @@ export class CueDeck {
     look.spin = 0
   }
 
-  selectPalette(index: number, now: number) {
+  selectPalette(index: number, now: number, immediate = false) {
     this.disarm()
-    this.selected.palette.select(index, now)
+    this.selected.palette.select(index, now, immediate)
   }
 
   cancel() {

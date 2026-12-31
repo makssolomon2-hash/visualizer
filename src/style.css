@@ -209,7 +209,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 #auto[data-locked=true] { color: var(--black); background: var(--accent) }
 #output { padding: 0 9px; gap: 7px; border: 1px solid transparent }
 #output svg { width: 19px }
-.tempo-buttons svg, #flash svg { width: 17px; height: 17px; stroke-width: 1.85 }
+.tempo-buttons svg { width: 17px; height: 17px; stroke-width: 1.85 }
 .inputPicker { display: flex; flex-shrink: 0 }
 #mic { width: 39px; min-width: 39px; padding: 0; border-radius: 9px 0 0 9px }
 #mic[aria-busy=true] { border-color: var(--accent); color: var(--accent) }
@@ -246,27 +246,33 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 .on, [aria-pressed=true] .off { display: none }
 [aria-pressed=true] .on { display: inline }
 #dock .actions { gap: 4px }
-#flash { margin-right: calc(var(--gap) * 0.56); gap: 5px; padding: 0 4px }
-.switch {
-  width: 31px;
-  height: 18px;
+.playback {
+  display: flex;
+  gap: 2px;
   padding: 3px;
-  margin-left: 5px;
-  border-radius: 10px;
-  background: rgb(247 240 232 / 23%);
-  transition: background-color 160ms;
+  border-radius: 12px;
+  background: var(--black);
+  margin-right: 8px;
 }
-.switch::after {
-  content: "";
-  display: block;
-  width: 12px;
-  height: 12px;
-  background: var(--cream);
-  border-radius: 50%;
-  transition: transform 160ms;
+.playback button {
+  width: 47px;
+  height: 40px;
+  border-radius: 8px;
+  flex-direction: column;
+  font-size: 10.5px;
+  gap: 3px;
+  color: rgb(247 240 232 / 68%);
 }
-[aria-checked=true] .switch { background: var(--accent) }
-[aria-checked=true] .switch::after { transform: translateX(13px); background: var(--black) }
+.playback svg { width: 18px; height: 18px; stroke-width: 2 }
+.playback [aria-checked=true] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.playback button:hover:enabled { background-color: rgb(247 240 232 / 15%) }
+.playback button:disabled { opacity: 0.45; cursor: default }
+#pause { color: var(--cream) }
+#pause svg { fill: currentColor; stroke-width: 1 }
+#pause[aria-pressed=true] { color: var(--black); background: var(--accent) }
 #reveal {
   width: 52px;
   height: 32px;
@@ -412,25 +418,28 @@ kbd {
   .keyGroups { grid-template-columns: 1fr }
 }
 
-@media (max-width: 1740px) {
+@media (max-width: 1840px) {
   :root { --space: 14px; --gap: 13px }
   .key { padding: 0 10px }
   .fader { width: 112px }
   .scenes button { width: 36px; min-width: 36px }
   #dock { padding-block: 15px }
 }
-@media (max-width: 1470px) {
-  .tempo-buttons svg, #flash svg { display: none }
+@media (max-width: 1650px) {
+  .tempo-buttons svg { display: none }
   #output span { display: none }
   #output { padding: 0 }
   .key { min-width: 47px }
   .tempo-buttons { gap: 5px }
 }
-@media (min-width: 1351px) and (max-width: 1410px), (min-width: 1471px) and (max-width: 1540px) {
+@media (min-width: 1440px) and (max-width: 1530px) {
   :root { --space: 10px; --gap: 10px }
   .scenes button { width: 33px; min-width: 33px }
+  .playback button { width: 42px }
+  #dock .actions { gap: 2px }
+  #cue { margin-right: 0; padding: 0 8px }
 }
-@media (max-width: 1350px) {
+@media (max-width: 1439px) {
   :root { --gap: 17px; --space: 16px }
   #dock {
     display: grid;
@@ -445,12 +454,19 @@ kbd {
   #dock > div.actions { grid-area: actions; margin: 0; padding: 0; border: 0; justify-content: space-between }
   #dock .actions { gap: 2px }
   #cue { min-width: 40px; margin: 0; padding: 0 8px }
-  #flash { margin: 0 }
+  .playback { margin: 0 }
   .fader { width: 124px }
   .tempo .fader { width: 142px }
   .scenes button { width: 36px }
   .tempo-buttons { gap: 7px }
   .tempo-buttons svg { display: block }
+}
+@media (min-width: 781px) and (max-width: 890px) {
+  :root { --space: 10px; --gap: 10px }
+  .playback button { width: 42px }
+  .actions > button { min-width: 34px }
+  .fader, .tempo .fader { width: 112px }
+  .tempo-buttons svg { display: none }
 }
 @media (max-width: 780px) {
   :root { --bottom: max(env(safe-area-inset-bottom), 12px); --gap: 12px }
@@ -466,17 +482,17 @@ kbd {
   .scenes button { width: 38px; min-width: 35px }
   .fader, .tempo .fader { width: auto; flex: 1 }
   .key { height: 38px }
-  #flash { margin-right: 1px }
+  .playback { padding: 2px; gap: 1px }
+  .playback button { width: 36px; height: 36px; min-width: 30px }
+  .playback span { display: none }
   .tempo-buttons svg { display: none }
   #auto { width: 70px }
   #dock .actions { gap: 1px }
   #output { padding: 0 }
-  #flash svg { display: block }
 }
 @media (max-width: 410px) {
   .scenes button, .actions button { width: 34px; min-width: 30px }
   #output { width: auto }
-  #flash { width: auto }
   .tempo-buttons { gap: 4px }
   .tempo-buttons .key { min-width: 38px; padding: 0 7px }
 }
@@ -494,7 +510,8 @@ kbd {
   .meter { gap: 2px }
   .meter i { width: 4px; height: 4px }
   #auto { width: 60px; font-size: 11px }
-  .flash-label { display: none }
+  .actions button { width: 28px; min-width: 28px }
+  #cue { padding: 0 5px; min-width: 36px }
 }
 @media (max-height: 530px) and (min-width: 781px) {
   :root { --bottom: 8px }
@@ -515,6 +532,6 @@ kbd {
   #auto { width: 60px; font-size: 11px }
   .meter { gap: 2px }
   .fader > span, output { font-size: 11px }
-  .actions button { min-width: 32px }
-  .flash-label { display: none }
+  .actions button { width: 28px; min-width: 28px }
+  #cue { padding: 0 5px; min-width: 36px }
 }

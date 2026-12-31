@@ -2,7 +2,8 @@ import { Geometry, type Scene } from './geometry.ts'
 import { AudioInput, inputNames } from './audio-input.ts'
 import { sourceMenu } from './source-menu.ts'
 import { createRenderer } from './renderer.ts'
-import { BeatClock, FlashGate, TapTempo } from './timing.ts'
+import { BeatClock, TapTempo } from './timing.ts'
+import { Playback } from './playback.ts'
 import { BeatTracker } from './tracker.ts'
 import { Projector } from './projector.ts'
 import { palettes } from './palettes.ts'
@@ -20,7 +21,7 @@ const meter = document.querySelectorAll('.meter i')
 const scenes = [...document.querySelectorAll<HTMLButtonElement>('[data-scene]')]
 const clock = new BeatClock(performance.now())
 const taps = new TapTempo()
-const gate = new FlashGate()
+const playback = new Playback()
 const mesh = new Geometry()
 const tracker = new BeatTracker()
 const auto = byId('auto')
@@ -50,7 +51,7 @@ function notify(message: string, persistent = false) {
 
 function choose(button: HTMLButtonElement, preview = false) {
   if (preview) deck.begin()
-  deck.selectScene(button.dataset.scene as Scene, clock.motion(performance.now()))
+  deck.selectScene(button.dataset.scene as Scene, playback.position)
   reflectLooks()
 }
 scenes.forEach(button => button.onclick = event => choose(button, event.shiftKey))
@@ -61,7 +62,7 @@ function swatch(element: HTMLElement, colors: readonly number[]) {
 }
 
 function selectPalette(index: number) {
-  deck.selectPalette(index, performance.now())
+  deck.selectPalette(index, playback.time, playback.paused)
   reflectLooks()
 }
 
@@ -156,7 +157,7 @@ function syncBeat(tap: boolean) {
     if (estimate) changeBpm(estimate, now)
   }
   clock.sync(now)
-  if (deck.advance(0, true)) reflectLooks()
+  if (!playback.paused && deck.advance(0, true)) reflectLooks()
   previousBeat = -1
   const key = byId(tap ? 'tap' : 'sync')
   key.classList.add('pressed')
@@ -221,14 +222,36 @@ function trackBeat(now: number, onset: boolean) {
   lastMatch = now
   if (first) {
     previousBeat = -1
-    if (deck.advance(0, true)) reflectLooks()
+    if (!playback.paused && deck.advance(0, true)) reflectLooks()
     showAuto()
   }
   if (previous !== clock.bpm && document.activeElement !== bpm) showBpm()
 }
-byId('flash').onclick = () => {
-  gate.enabled = !gate.enabled
-  byId('flash').setAttribute('aria-checked', String(gate.enabled))
+
+const pause = byId('pause')
+const flash = byId('flash')
+function changePlayback(control: 'pause' | 'motion' | 'pulse' | 'flash') {
+  const held = playback.paused
+  if (control === 'pause') playback.togglePause()
+  if (control === 'motion') playback.motion = !playback.motion
+  if (control === 'pulse') playback.togglePulse()
+  if (control === 'flash') playback.flash.enabled = !playback.flash.enabled
+
+  // A queued take waits for the next musical boundary after resuming.
+  if (held && !playback.paused && deck.queued) deck.queue(deck.queued, clock.beats(performance.now()))
+  const label = playback.paused ? 'Resume' : 'Pause'
+  pause.setAttribute('aria-pressed', String(playback.paused))
+  pause.setAttribute('aria-label', label + ' visuals')
+  pause.title = label + ' visuals (K)'
+  pause.querySelector('span')!.textContent = playback.paused ? 'Play' : 'Pause'
+  byId('motion').setAttribute('aria-checked', String(playback.motion))
+  byId('pulse').setAttribute('aria-checked', String(playback.pulse))
+  flash.disabled = !playback.pulse
+  flash.title = playback.pulse ? 'Rate-limited flash accents (L)' : 'Enable Pulse to use Flash'
+  flash.setAttribute('aria-checked', String(playback.flash.enabled))
+}
+for (const control of ['pause', 'motion', 'pulse', 'flash'] as const) {
+  byId(control).onclick = () => changePlayback(control)
 }
 
 function sceneName(look: Look) {
@@ -249,7 +272,7 @@ function reflectLooks() {
   showPalette()
   byId('blackout').hidden = !projector.blackedOut
   byId('cue').setAttribute('aria-pressed', String(!!preview))
-  byId('cue').title = preview ? 'Cancel cue (Q)' : 'Preview a scene and palette (Q)'
+  byId('cue').title = preview ? 'Cancel preview (Q)' : 'Preview privately (Q), then press Space to go live'
   cueBar.hidden = !preview
   if (!preview) return
   byId('liveName').textContent = describe(live)
@@ -429,7 +452,10 @@ document.addEventListener('keydown', event => {
       break
     case '[': case ']': nudge(sens, key === '[' ? -5 : 5); break
     case '-': case '+': case '=': nudge(reaction, key === '-' ? -5 : 5); break
-    case 'l': byId('flash').click(); break
+    case 'k': pause.click(); break
+    case 'r': byId('motion').click(); break
+    case 'u': byId('pulse').click(); break
+    case 'l': flash.click(); break
     case 'b': byId('blackout').click(); break
     case 'c':
       selectPalette(deck.selected.palette.index + (event.shiftKey ? -1 : 1))
@@ -504,7 +530,7 @@ function render() {
   const signal = audio.sample(now, dt, sens.valueAsNumber * 0.01)
   if (autoSync && audio.live) trackBeat(now, signal.kick)
   const beat = clock.beats(now)
-  if (deck.advance(beat)) reflectLooks()
+  if (!playback.paused && deck.advance(beat)) reflectLooks()
   const count = Math.floor(beat)
   const down = count > previousBeat
   if (down) {
@@ -512,24 +538,17 @@ function render() {
     meter.forEach((dot, i) => dot.classList.toggle('lit', i === (count & 3)))
   }
 
-  const amount = reaction.valueAsNumber * 0.01
-  const mid = signal.mids * amount
-  const turn = mid * dt * 0.65
-  const flash = gate.sample(now, down || (signal.kick && amount > 0))
-  const motion = clock.motion(now)
-  const bass = signal.bass * amount
-  const kick = signal.pulse * amount
+  playback.advance(now, clock.motion(now), beat, down, signal, reaction.valueAsNumber * 0.01)
   const { live, preview } = deck
-  live.update(now, turn, signal.highs * amount, flash)
-  preview?.update(now, turn, signal.highs * amount, flash)
-  projector.draw(live.scene, motion - live.start, beat, live.spin, bass, mid, kick, live.palette.ink)
+  playback.update(live)
+  if (preview) playback.update(preview)
+  projector.draw(live, playback)
   if (!renderer || document.hidden) return
   const projecting = projector.active
   const stage = projecting && preview ? preview : live
   if (!projecting && projector.blackedOut) renderer.blackout()
   else {
-    mesh.compose(stage.scene, width, Math.max(1, height - inset - topInset), motion - stage.start, beat,
-      stage.spin, bass, mid, kick)
+    playback.compose(mesh, stage, width, Math.max(1, height - inset - topInset))
     if (topInset > 0.1) {
       for (let i = 1; i < mesh.count * 4; i += 4) mesh.placement[i] += topInset
     }
@@ -537,7 +556,7 @@ function render() {
   }
   if (preview && miniRenderer && !hidden) {
     const mini = projecting ? live : preview
-    mesh.compose(mini.scene, 224, 126, motion - mini.start, beat, mini.spin, bass, mid, kick)
+    playback.compose(mesh, mini, 224, 126)
     miniRenderer.draw(mesh, mini.palette.ink)
   }
 

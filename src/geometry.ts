@@ -30,15 +30,14 @@ export class Geometry {
     this.placement[j + 3] = 0
   }
 
-  compose(scene: Scene, width: number, height: number, motion: number, beat: number,
+  compose(scene: Scene, width: number, height: number, motion: number, beat: number | null,
           spin: number, bass: number, mids: number, kick: number) {
     this.count = 0
     this.profile = 0
     const x = width / 2
     const y = height / 2
     // Rounded attack, longer release, always driven by the selected BPM.
-    const phase = beat - Math.floor(beat)
-    const throb = Math.pow(0.5 + 0.5 * Math.cos(TAU * (phase - 0.065)), 5)
+    const throb = beat === null ? 0 : Math.pow(0.5 + 0.5 * Math.cos(TAU * (beat % 1 - 0.065)), 5)
     const expansion = 1 + 0.023 * (throb - 0.75) + 0.074 * bass + 0.051 * kick
 
     if (scene === 'triangles') {
