@@ -1,0 +1,271 @@
+:root {
+  color-scheme: dark;
+  --black: #090908;
+  --cream: #f7f0e8;
+  --orange: #fea46c;
+  --rule: rgb(247 240 232 / 13%);
+  --space: clamp(12px, 1.8vw, 23px);
+  --gap: clamp(12px, 1.56vw, 21px);
+  --bottom: max(env(safe-area-inset-bottom), clamp(14px, 3.2vh, 36px));
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--black);
+  color: var(--cream);
+  -webkit-tap-highlight-color: transparent;
+}
+
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden; user-select: none }
+#stage { position: fixed; inset: 0; height: 100%; width: 100%; touch-action: manipulation }
+#dock, #reveal, #notice {
+  position: fixed;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #141412;
+  border: 1px solid var(--rule);
+}
+#dock {
+  display: flex;
+  align-items: center;
+  padding: 18px var(--space);
+  border-radius: 18px;
+  transition: opacity 180ms, transform 220ms ease;
+}
+#dock > div {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+#dock > div + div {
+  padding-left: var(--space);
+  margin-left: var(--space);
+  border-left: 1px solid var(--rule);
+}
+button, input {
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  background: none;
+  border: 0;
+  margin: 0;
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+  min-width: 38px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 500;
+  transition: background-color 140ms, color 140ms, border-color 140ms;
+}
+button:hover { background-color: rgb(247 240 232 / 8%) }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px }
+button:active { color: var(--orange) }
+svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#dock .scenes {
+  gap: 2px;
+  background: var(--black);
+  padding: 4px;
+  border-radius: 12px;
+}
+.scenes button { height: 36px; width: 40px; color: rgb(247 240 232 / 78%); border-radius: 8px }
+.scenes button:hover { color: var(--cream) }
+.scenes [aria-pressed=true], .scenes [aria-pressed=true]:hover, #mic[aria-pressed=true] {
+  background: var(--orange);
+  color: var(--black);
+}
+.fader {
+  display: flex;
+  width: clamp(110px, 9.5vw, 134px);
+  flex-direction: column;
+  justify-content: space-between;
+  height: 44px;
+}
+.fader > span, .readout {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1;
+  font-weight: 500;
+  font-size: 12.5px;
+}
+output { color: var(--orange); font-size: 12px }
+.readout label {
+  display: inline-flex;
+  align-items: baseline;
+  color: rgb(247 240 232 / 70%);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+#bpm {
+  appearance: textfield;
+  color: var(--cream);
+  font-size: 22px;
+  width: 3.32ch;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+#bpm:focus-visible { outline: none; color: var(--orange) }
+#bpm::-webkit-inner-spin-button, #bpm::-webkit-outer-spin-button { appearance: none; margin: 0 }
+#bpm::selection { color: var(--black); background: var(--orange) }
+.meter { display: flex; gap: 5px }
+.meter i { width: 5px; height: 5px; border-radius: 50%; background: rgb(247 240 232 / 22%) }
+.meter .lit { background: var(--orange) }
+
+input[type=range] {
+  appearance: none;
+  width: 100%;
+  cursor: pointer;
+  height: 20px;
+  margin-bottom: -2px;
+  touch-action: none;
+  background: linear-gradient(to right, var(--orange) var(--value), rgb(247 240 232 / 20%) var(--value))
+    no-repeat center / 100% 3px;
+  border-radius: 3px;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+input[type=range]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--orange);
+}
+input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
+.tempo-buttons { display: flex; gap: 8px }
+.key { background: rgb(247 240 232 / 4%); border: 1px solid var(--rule); padding: 0 13px }
+.key:hover { background: rgb(247 240 232 / 9%); border-color: rgb(247 240 232 / 25%) }
+.key.pressed { color: var(--orange); border-color: var(--orange) }
+.tempo-buttons svg, #flash svg { width: 17px; height: 17px; stroke-width: 1.85 }
+#mic { width: 41px; padding: 0; flex-shrink: 0 }
+#mic[aria-busy=true] { border-color: var(--orange); color: var(--orange) }
+.on, [aria-pressed=true] .off { display: none }
+[aria-pressed=true] .on { display: inline }
+#dock .actions { gap: 4px }
+#flash { margin-right: calc(var(--gap) * 0.56); gap: 5px; padding: 0 4px }
+.switch {
+  width: 31px;
+  height: 18px;
+  padding: 3px;
+  margin-left: 5px;
+  border-radius: 10px;
+  background: rgb(247 240 232 / 23%);
+  transition: background-color 160ms;
+}
+.switch::after {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: var(--cream);
+  border-radius: 50%;
+  transition: transform 160ms;
+}
+[aria-checked=true] .switch { background: var(--orange) }
+[aria-checked=true] .switch::after { transform: translateX(13px); background: var(--black) }
+#reveal {
+  width: 52px;
+  height: 32px;
+  border-radius: 20px;
+  transition: opacity 200ms;
+}
+body:not(.clean) #reveal { display: none }
+.clean #dock { transform: translate(-50%, 32px); opacity: 0; pointer-events: none }
+.clean.idle, .clean.idle #stage { cursor: none }
+.clean.idle #reveal:not(:focus-visible):not(:hover) { opacity: 0; pointer-events: none }
+#notice {
+  bottom: auto;
+  top: 20px;
+  margin: 0;
+  padding: 12px 18px;
+  text-align: center;
+  border-radius: 12px;
+  font-size: 14px;
+  width: max-content;
+  max-width: 92vw;
+}
+
+@media (max-width: 1120px) {
+  :root { --space: 14px; --gap: 13px }
+  .key { padding: 0 10px }
+  .fader { width: 112px }
+  .scenes button { width: 36px; min-width: 36px }
+  #dock { padding-block: 15px }
+}
+@media (max-width: 1020px) {
+  .tempo-buttons svg, #flash svg { display: none }
+  .key { min-width: 47px }
+  #mic { min-width: 40px }
+  .tempo-buttons { gap: 5px }
+}
+@media (max-width: 952px) {
+  :root { --gap: 17px; --space: 16px }
+  #dock {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-areas: "scenes tempo" "actions audio";
+    gap: 14px 0;
+  }
+  #dock .scenes { grid-area: scenes; justify-content: space-between }
+  #dock .tempo { grid-area: tempo; justify-content: space-between }
+  #dock .audio { grid-area: audio; justify-content: space-between }
+  #dock .actions { grid-area: actions; margin: 0; padding: 0; border: 0; justify-content: space-between }
+  .fader { width: 124px }
+  .tempo .fader { width: 142px }
+  .scenes button { width: 45px }
+  .tempo-buttons { gap: 7px }
+  .tempo-buttons svg { display: block }
+}
+@media (max-width: 610px) {
+  :root { --bottom: max(env(safe-area-inset-bottom), 12px); --gap: 12px }
+  #dock {
+    width: min(94vw, 420px);
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "tempo tempo" "audio audio" "scenes actions";
+    padding: 13px 15px;
+    gap: 11px;
+  }
+  #dock > div + div { margin-left: 0; padding-left: 0; border: 0 }
+  #dock .scenes { justify-self: start }
+  .scenes button { width: 38px; min-width: 35px }
+  .fader, .tempo .fader { width: auto; flex: 1 }
+  .key { height: 38px }
+  #flash { margin-right: 1px }
+}
+@media (max-width: 370px) {
+  #dock { padding: 11px; gap: 8px }
+  .tempo-buttons svg { display: none }
+  .fader > span, output { font-size: 11px }
+  .scenes button, .actions button { width: 32px; min-width: 30px }
+  #flash { width: auto }
+  .meter { gap: 3px }
+}
+@media (max-height: 530px) and (min-width: 611px) {
+  :root { --bottom: 8px }
+  #dock { padding-block: 9px; gap: 5px 0 }
+}

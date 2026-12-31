@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090908">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23090908' d='M0 0H32V32H0Z'/%3E%3Cpath stroke='%23fea46c' stroke-width='3' fill='none' d='M16 5 29 27H3Z'/%3E%3Cpath stroke='%23f7f0e8' stroke-width='2' fill='none' d='M15 14 21 22 11 23Z'/%3E%3C/svg%3E">
+  <title>Triad · Audio visualizer</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <main>
+    <canvas id="stage" aria-label="Animated five-frame triangle vortex"></canvas>
+    <p id="notice" role="status" hidden></p>
+    <section id="dock" aria-label="Visualizer controls">
+      <div class="scenes" role="group" aria-label="Visual mode">
+        <button data-scene="triangles" aria-label="Triangle vortex" title="Triangle vortex (1)" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3 22 20H2Z"/></svg>
+        </button>
+        <button data-scene="rings" aria-label="Orbital rings" title="Orbital rings (2)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 1.65 5.2M12 7a5 5 0 1 0 5 5"/></svg>
+        </button>
+        <button data-scene="hexagons" aria-label="Hexagon tunnel" title="Hexagon tunnel (3)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="m2 12 5-8.6h10l5 8.6-5 8.6H7Z"/></svg>
+        </button>
+      </div>
+      <div class="tempo">
+        <div class="fader">
+          <div class="readout">
+            <label for="bpm"><input id="bpm" type="number" inputmode="numeric" min="60" max="220" step="1" value="128" aria-label="BPM">BPM</label>
+            <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <input id="tempo" type="range" min="60" max="220" step="1" value="128" aria-label="Tempo in BPM">
+        </div>
+        <div class="tempo-buttons">
+          <button id="tap" class="key" aria-label="Tap tempo" title="Tap tempo (T)">
+            <svg viewBox="0 0 24 24"><path d="M9 10V7a2 2 0 0 1 4 0v6-1.6l5.5 1.5c1.7.5 2.3 1.7 2 3.3l-1 5.3H10l-5.3-6.2C3.2 13.4 5 11.6 7 12.8l2 1.3V10ZM5 7a6 6 0 0 1 12 0"/></svg>
+            Tap
+          </button>
+          <button id="sync" class="key" title="Sync downbeat now (S)" aria-label="Sync downbeat">
+            <svg viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a7.8 7.8 0 0 1 13-2.7L20 10M4 14l2.4 3.7A7.8 7.8 0 0 0 19.4 15"/></svg>
+            Sync
+          </button>
+        </div>
+      </div>
+      <div class="audio">
+        <button id="mic" class="key" title="Enable microphone (M)" aria-label="Microphone" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 18v4m-3 0h6M5 10v1a7 7 0 0 0 11.8 5"/>
+            <path class="off" d="M19 12v-2m-4 0V5a3 3 0 0 0-5.94-.61M9 9v2a3 3 0 0 0 4.93 2.29M2 2l20 20"/>
+            <path class="on" d="M16.8 16a7 7 0 0 0 2.2-5v-1M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Z"/>
+          </svg>
+        </button>
+        <label class="fader">
+          <span>Sensitivity <output id="sensValue" for="sens">60%</output></span>
+          <input id="sens" type="range" min="0" max="100" value="60" aria-label="Microphone sensitivity">
+        </label>
+        <label class="fader">
+          <span>Reaction <output id="reactValue" for="react">75%</output></span>
+          <input id="react" type="range" min="0" max="100" value="75" aria-label="Audio reaction intensity">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="flash" role="switch" aria-checked="false" title="Rate-limited flash accents">
+          <svg viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></svg>
+          Flash <span class="switch" aria-hidden="true"></span>
+        </button>
+        <button id="full" title="Enter fullscreen (F)" aria-label="Enter fullscreen">
+          <svg viewBox="0 0 24 24">
+            <path class="off" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+            <path class="on" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/>
+          </svg>
+        </button>
+        <button id="hide" title="Hide controls (H)" aria-label="Hide controls">
+          <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+        </button>
+      </div>
+    </section>
+    <button id="reveal" title="Show controls (H)" aria-label="Show controls">
+      <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+    </button>
+    <noscript>Enable JavaScript to run this visualizer.</noscript>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

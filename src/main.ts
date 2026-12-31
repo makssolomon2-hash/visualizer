@@ -1,0 +1,241 @@
+import { Geometry, type Scene } from './geometry.ts'
+import { Microphone } from './microphone.ts'
+import { createRenderer } from './renderer.ts'
+import { BeatClock, FlashGate, TapTempo } from './timing.ts'
+
+const byId = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T
+const canvas = byId<HTMLCanvasElement>('stage')
+const panel = byId<HTMLElement>('dock')
+const notice = byId<HTMLParagraphElement>('notice')
+const tempoControl = byId<HTMLInputElement>('tempo')
+const bpm = byId<HTMLInputElement>('bpm')
+const sens = byId<HTMLInputElement>('sens')
+const reaction = byId<HTMLInputElement>('react')
+const meter = document.querySelectorAll('.meter i')
+const scenes = [...document.querySelectorAll<HTMLButtonElement>('[data-scene]')]
+const clock = new BeatClock(performance.now())
+const taps = new TapTempo()
+const gate = new FlashGate()
+const mesh = new Geometry()
+
+let scene: Scene = 'triangles'
+let start = 0
+let spin = 0
+let previousBeat = -1
+let noticeTimer = 0
+let idleTimer = 0
+let hidden = false
+
+function notify(message: string, persistent = false) {
+  window.clearTimeout(noticeTimer)
+  notice.textContent = message
+  notice.hidden = !message
+  if (!persistent) noticeTimer = window.setTimeout(() => { notice.hidden = true }, 4300)
+}
+
+function choose(button: HTMLButtonElement) {
+  if (scene === button.dataset.scene) return
+  scene = button.dataset.scene as Scene
+  scenes.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+  canvas.setAttribute('aria-label', 'Animated ' + button.getAttribute('aria-label'))
+  start = clock.motion(performance.now())
+  spin = 0
+}
+scenes.forEach(button => button.onclick = () => choose(button))
+
+function paintSlider(input: HTMLInputElement) {
+  const ratio = (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min))
+  input.style.setProperty('--value', ratio * 100 + '%')
+}
+function changeBpm(value: number, now: number) {
+  clock.change(value, now)
+  bpm.value = tempoControl.value = String(clock.bpm)
+  paintSlider(tempoControl)
+}
+tempoControl.oninput = () => changeBpm(tempoControl.valueAsNumber, performance.now())
+bpm.onfocus = () => bpm.select()
+bpm.oninput = () => {
+  if (bpm.validity.valid && bpm.value) changeBpm(bpm.valueAsNumber, performance.now())
+}
+bpm.onblur = () => changeBpm(bpm.valueAsNumber, performance.now())
+bpm.onkeydown = event => {
+  if (event.key === 'Enter' || event.key === 'Escape') bpm.blur()
+}
+paintSlider(tempoControl)
+for (const input of [sens, reaction]) {
+  const output = byId<HTMLOutputElement>(input.id + 'Value')
+  input.oninput = () => {
+    paintSlider(input)
+    output.value = input.value + '%'
+  }
+  paintSlider(input)
+}
+
+function cue(tap: boolean) {
+  const now = performance.now()
+  if (tap) {
+    const estimate = taps.tap(now)
+    if (estimate) changeBpm(estimate, now)
+  }
+  clock.sync(now)
+  previousBeat = -1
+  const key = byId(tap ? 'tap' : 'sync')
+  key.classList.add('pressed')
+  window.setTimeout(() => key.classList.remove('pressed'), 120)
+}
+// Trigger on contact, not release. Keyboard and assistive clicks have detail 0.
+for (const id of ['tap', 'sync']) {
+  byId(id).onpointerdown = event => {
+    if (event.button === 0 && event.isPrimary) cue(id === 'tap')
+  }
+  byId(id).onclick = event => { if (!event.detail) cue(id === 'tap') }
+}
+
+const mic = new Microphone((state, message) => {
+  const button = byId('mic')
+  button.setAttribute('aria-pressed', String(state === 'live'))
+  button.setAttribute('aria-busy', String(state === 'pending'))
+  button.title = state === 'off' ? 'Enable microphone (M)' :
+    state === 'pending' ? 'Cancel microphone request (M)' : 'Disable microphone (M)'
+  if (message) notify(message)
+})
+byId('mic').onclick = () => void mic.toggle()
+window.addEventListener('pagehide', () => mic.stop())
+byId('flash').onclick = () => {
+  gate.enabled = !gate.enabled
+  byId('flash').setAttribute('aria-checked', String(gate.enabled))
+}
+
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    notify('Fullscreen is unavailable in this window. Try opening the page in a browser tab.')
+  }
+}
+byId('full').onclick = fullscreen
+document.addEventListener('fullscreenchange', () => {
+  const active = Boolean(document.fullscreenElement)
+  const label = active ? 'Exit fullscreen' : 'Enter fullscreen'
+  const button = byId('full')
+  button.title = label + ' (F)'
+  button.setAttribute('aria-label', label)
+  button.setAttribute('aria-pressed', String(active))
+  resize()
+})
+
+function wake() {
+  if (!hidden) return
+  window.clearTimeout(idleTimer)
+  document.body.classList.remove('idle')
+  idleTimer = window.setTimeout(() => document.body.classList.add('idle'), 1400)
+}
+function togglePanel() {
+  hidden = !hidden
+  panel.inert = hidden
+  document.body.classList.toggle('clean', hidden)
+  document.body.classList.remove('idle')
+  window.clearTimeout(idleTimer)
+  if (hidden) wake()
+}
+byId('hide').onclick = byId('reveal').onclick = togglePanel
+canvas.onclick = () => { if (hidden) togglePanel() }
+document.addEventListener('pointermove', wake, { passive: true })
+document.addEventListener('keydown', event => {
+  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target === bpm) return
+  switch (event.key.toLowerCase()) {
+    case 'h': togglePanel(); break
+    case 'f': void fullscreen(); break
+    case 'm': void mic.toggle(); break
+    case 't': cue(true); break
+    case 's': cue(false); break
+    case '1': case '2': case '3': choose(scenes[Number(event.key) - 1]); break
+  }
+})
+
+let renderer: ReturnType<typeof createRenderer> | undefined
+let width = 0
+let height = 0
+let inset = 0
+let panelSpace = 0
+let lastTime = 0
+let animationFrame = 0
+let resolution = 1
+let elapsed = 0
+let frames = 0
+
+function measure() {
+  panelSpace = panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom)
+}
+function resize() {
+  width = Math.max(1, canvas.clientWidth)
+  height = Math.max(1, canvas.clientHeight)
+  measure()
+  renderer?.resize(width, height, resolution)
+}
+window.addEventListener('resize', resize)
+new ResizeObserver(measure).observe(panel)
+
+function render(now: number) {
+  if (!renderer) return
+  animationFrame = requestAnimationFrame(render)
+  const delta = now - lastTime
+  const dt = Math.min(0.1, Math.max(0, delta / 1000))
+  lastTime = now
+
+  // Keep the stage centered as controls slide out. No layout reads per frame.
+  inset += ((hidden ? 0 : panelSpace) - inset) * (1 - Math.exp(-dt * 16))
+  const beat = clock.beats(now)
+  const count = Math.floor(beat)
+  const down = count !== previousBeat
+  if (down) {
+    previousBeat = count
+    meter.forEach((dot, i) => dot.classList.toggle('lit', i === (count & 3)))
+  }
+
+  const signal = mic.sample(now, dt, sens.valueAsNumber * 0.01)
+  const amount = reaction.valueAsNumber * 0.01
+  const mid = signal.mids * amount
+  spin += mid * dt * 0.65
+  const flash = gate.sample(now, down || (signal.kick && amount > 0))
+  mesh.compose(scene, width, Math.max(1, height - inset), clock.motion(now) - start, beat,
+    spin, signal.bass * amount, mid, signal.pulse * amount)
+  renderer.draw(mesh, signal.highs * amount, flash)
+
+  // Sustained slow frames (e.g. a software GPU driving a projector) reduce
+  // backing resolution only. Timing and stroke widths are unaffected.
+  if (delta > 0 && delta < 120) {
+    elapsed += delta
+    frames++
+    if (elapsed > 2500) {
+      if (elapsed / frames > 20.5 && resolution > 0.64 && canvas.width * canvas.height > 680000) {
+        resolution = Math.max(0.64, resolution * 0.83)
+        renderer.resize(width, height, resolution)
+      }
+      elapsed = frames = 0
+    }
+  }
+}
+
+function initialize() {
+  try {
+    renderer = createRenderer(canvas)
+    resize()
+    inset = hidden ? 0 : panelSpace
+    lastTime = performance.now()
+    notify('')
+    animationFrame = requestAnimationFrame(render)
+  } catch (error) {
+    console.error(error)
+    notify('WebGL2 could not start. Enable graphics acceleration or try another browser.', true)
+  }
+}
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault()
+  cancelAnimationFrame(animationFrame)
+  renderer = undefined
+  notify('Graphics interrupted. Waiting for WebGL2 to recover…', true)
+})
+canvas.addEventListener('webglcontextrestored', initialize)
+initialize()
