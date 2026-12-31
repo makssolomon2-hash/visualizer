@@ -1,9 +1,11 @@
 import { Geometry, type Scene } from './geometry.ts'
 import { AudioInput, inputNames } from './audio-input.ts'
 import { sourceMenu } from './source-menu.ts'
+import { spectrumPreview } from './spectrum-preview.ts'
 import { createRenderer } from './renderer.ts'
 import { BeatClock, TapTempo } from './timing.ts'
 import { Playback } from './playback.ts'
+import { lightingControls } from './lighting.ts'
 import { BeatTracker } from './tracker.ts'
 import { Projector } from './projector.ts'
 import { palettes } from './palettes.ts'
@@ -22,6 +24,7 @@ const scenes = [...document.querySelectorAll<HTMLButtonElement>('[data-scene]')]
 const clock = new BeatClock(performance.now())
 const taps = new TapTempo()
 const playback = new Playback()
+const lighting = lightingControls()
 const mesh = new Geometry()
 const tracker = new BeatTracker()
 const auto = byId('auto')
@@ -64,6 +67,7 @@ function swatch(element: HTMLElement, colors: readonly number[]) {
 function selectPalette(index: number) {
   deck.selectPalette(index, playback.time, playback.paused)
   reflectLooks()
+  if (!spectrum.panel.hidden) spectrum.resize()
 }
 
 function showPalette() {
@@ -119,6 +123,7 @@ function paintSlider(input: HTMLInputElement) {
 }
 function showBpm() {
   bpm.value = tempoControl.value = String(clock.bpm)
+  if (autoSync && document.activeElement === bpm) bpm.select()
   paintSlider(tempoControl)
 }
 function changeBpm(value: number, now: number) {
@@ -173,6 +178,7 @@ for (const id of ['tap', 'sync']) {
 
 const audio = new AudioInput((event, message) => {
   sources.update()
+  spectrum.refresh(event === 'connected' || event === 'stopped')
   if (event === 'stopped' && autoSync) setAuto(false)
   if (event === 'connected') {
     lastMatch = -Infinity
@@ -183,10 +189,11 @@ const audio = new AudioInput((event, message) => {
   if (message) notify(message)
 })
 const sources = sourceMenu(audio)
+const spectrum = spectrumPreview(audio, measure)
 
 function showAuto() {
   const locked = Number.isFinite(lastMatch)
-  const name = inputNames[audio.selected.kind]
+  const name = audio.name || inputNames[audio.selected.kind]
   auto.setAttribute('aria-label', 'Auto sync from ' + name)
   auto.setAttribute('aria-pressed', String(autoSync))
   auto.dataset.locked = String(locked)
@@ -225,7 +232,8 @@ function trackBeat(now: number, onset: boolean) {
     if (!playback.paused && deck.advance(0, true)) reflectLooks()
     showAuto()
   }
-  if (previous !== clock.bpm && document.activeElement !== bpm) showBpm()
+  // Focusing the number does not leave Auto. Only an actual edit takes over.
+  if (first || previous !== clock.bpm) showBpm()
 }
 
 const pause = byId('pause')
@@ -236,6 +244,7 @@ function changePlayback(control: 'pause' | 'motion' | 'pulse' | 'flash') {
   if (control === 'motion') playback.motion = !playback.motion
   if (control === 'pulse') playback.togglePulse()
   if (control === 'flash') playback.flash.enabled = !playback.flash.enabled
+  lighting.block(playback.paused || projector.blackedOut)
 
   // A queued take waits for the next musical boundary after resuming.
   if (held && !playback.paused && deck.queued) deck.queue(deck.queued, clock.beats(performance.now()))
@@ -272,7 +281,7 @@ function reflectLooks() {
   showPalette()
   byId('blackout').hidden = !projector.blackedOut
   byId('cue').setAttribute('aria-pressed', String(!!preview))
-  byId('cue').title = preview ? 'Cancel preview (Q)' : 'Preview privately (Q), then press Space to go live'
+  byId('cue').title = preview ? 'Cancel preview (Q)' : 'Preview privately (Q), then press G to go live'
   cueBar.hidden = !preview
   if (!preview) return
   byId('liveName').textContent = describe(live)
@@ -322,10 +331,12 @@ byId('beat').onclick = () => take('beat')
 byId('bar').onclick = () => take('bar')
 byId('blackout').onclick = () => {
   projector.blackedOut = !projector.blackedOut
+  lighting.block(playback.paused || projector.blackedOut)
   byId('blackout').hidden = !projector.blackedOut
 }
 
 function toggleHelp() {
+  lighting.release()
   openPicker(false)
   sources.close()
   if (help.open) help.close()
@@ -365,6 +376,7 @@ function wake() {
   idleTimer = window.setTimeout(() => document.body.classList.add('idle'), 1400)
 }
 function togglePanel() {
+  lighting.release()
   openPicker(false)
   sources.close()
   hidden = !hidden
@@ -385,6 +397,10 @@ function nudge(input: HTMLInputElement, step: number) {
 let tabNavigation = false
 document.addEventListener('pointerdown', () => { tabNavigation = false })
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && lighting.cancel()) {
+    event.preventDefault()
+    return
+  }
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
       event.target === bpm || event.defaultPrevented) return
   const key = event.key.toLowerCase()
@@ -398,7 +414,12 @@ document.addEventListener('keydown', event => {
     return
   }
   if (help.open) return
-  if (key === 'enter' || key === ' ') {
+  if (key === 'enter') {
+    if (event.target === byId('holdStrobe') && (tabNavigation || !deck.preview)) {
+      event.preventDefault()
+      if (!event.repeat) lighting.hold('enter')
+      return
+    }
     // Let Enter select menu items and keep Tab navigation usable.
     if (!choices.hidden || sources.open || !deck.preview || event.repeat ||
         (tabNavigation && event.target instanceof HTMLButtonElement)) {
@@ -406,7 +427,7 @@ document.addEventListener('keydown', event => {
       return
     }
     event.preventDefault()
-    take(key === ' ' ? undefined : event.shiftKey ? 'bar' : 'beat')
+    take(event.shiftKey ? 'bar' : 'beat')
     return
   }
   if (key !== 'shift') tabNavigation = false
@@ -441,6 +462,13 @@ document.addEventListener('keydown', event => {
       openPicker(false)
       toggleCue()
       break
+    case 'g': take(); break
+    case 'v': byId('spectrum').click(); break
+    case 'w': lighting.white.click(); break
+    case 'x':
+      if (event.shiftKey) lighting.sync.click()
+      else lighting.hold()
+      break
     case 'arrowleft': case 'arrowright': {
       const current = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
       const step = key === 'arrowleft' ? -1 : 1
@@ -467,7 +495,7 @@ document.addEventListener('keydown', event => {
     case 'a': setAuto(!autoSync); break
     case 'p': projector.open(); break
     case 't': syncBeat(true); break
-    case 's': syncBeat(false); break
+    case 's': case ' ': syncBeat(false); break
     default: return
   }
   event.preventDefault()
@@ -504,6 +532,7 @@ window.addEventListener('pagehide', () => {
 
 function measure() {
   panelSpace = panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom)
+  if (!spectrum.panel.hidden) panelSpace += spectrum.panel.offsetHeight + 10
 }
 function resize() {
   width = Math.max(1, canvas.clientWidth)
@@ -528,6 +557,7 @@ function render() {
   const top = hidden || !deck.preview ? 0 : monitorSpace
   topInset += (top - topInset) * (1 - Math.exp(-dt * 16))
   const signal = audio.sample(now, dt, sens.valueAsNumber * 0.01)
+  spectrum.draw(now, hidden)
   if (autoSync && audio.live) trackBeat(now, signal.kick)
   const beat = clock.beats(now)
   if (!playback.paused && deck.advance(beat)) reflectLooks()
@@ -542,7 +572,8 @@ function render() {
   const { live, preview } = deck
   playback.update(live)
   if (preview) playback.update(preview)
-  projector.draw(live, playback)
+  const white = lighting.background(now, count, down, clock.bpm)
+  projector.draw(live, playback, white)
   if (!renderer || document.hidden) return
   const projecting = projector.active
   const stage = projecting && preview ? preview : live
@@ -552,12 +583,12 @@ function render() {
     if (topInset > 0.1) {
       for (let i = 1; i < mesh.count * 4; i += 4) mesh.placement[i] += topInset
     }
-    renderer.draw(mesh, stage.palette.ink)
+    renderer.draw(mesh, stage.palette.ink, white)
   }
   if (preview && miniRenderer && !hidden) {
     const mini = projecting ? live : preview
     playback.compose(mesh, mini, 224, 126)
-    miniRenderer.draw(mesh, mini.palette.ink)
+    miniRenderer.draw(mesh, mini.palette.ink, white)
   }
 
   // Sustained slow frames (e.g. a software GPU driving a projector) reduce

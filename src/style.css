@@ -102,6 +102,7 @@ svg {
   background: linear-gradient(130deg, var(--first) 49%, var(--second) 51%);
 }
 #palettes:not([hidden]), #sources:not([hidden]) {
+  z-index: 3;
   position: absolute;
   bottom: calc(100% + 10px);
   padding: 8px;
@@ -216,11 +217,35 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 #source {
   border-left: none;
   border-radius: 0 9px 9px 0;
-  padding: 0;
-  width: 70px;
+  padding: 0 9px;
+  width: 148px;
   font-size: 12px;
   gap: 5px;
 }
+#source span, #spectrumInput { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#source svg { flex: none }
+#liveSource { margin: 4px 8px 8px; padding: 5px 0 11px; color: var(--accent); font-size: 13px; overflow-wrap: anywhere; border-bottom: 1px solid var(--rule) }
+#spectrum { width: 40px; min-width: 40px; padding: 0 }
+#spectrum[aria-expanded=true] { color: var(--accent); border-color: var(--accent) }
+#spectrumPanel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: min(940px, 100%);
+  border: 1px solid var(--rule);
+  background: #10100f;
+  border-radius: 16px;
+  padding: 6px 12px 10px;
+}
+#spectrumPanel header { display: flex; align-items: center; gap: 12px; font-size: 12px; padding-left: 5px }
+#spectrumPanel strong { font-weight: 600 }
+#spectrumInput { color: rgb(247 240 232 / 65%); flex: 1 }
+#plotHint { color: rgb(247 240 232 / 65%); font-size: 11px }
+#peak { font-size: 12px; white-space: nowrap }
+#closeSpectrum { width: 30px; min-width: 30px; height: 30px }
+#closeSpectrum svg { width: 16px; height: 16px }
+#spectrumPlot { width: 100%; height: clamp(110px, 21dvh, 240px); display: block; cursor: crosshair; touch-action: none }
 #source[aria-expanded=true] { color: var(--accent) }
 #sources:not([hidden]) {
   left: 56%;
@@ -246,7 +271,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 .on, [aria-pressed=true] .off { display: none }
 [aria-pressed=true] .on { display: inline }
 #dock .actions { gap: 4px }
-.playback {
+.playback, .lighting {
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -254,7 +279,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
   background: var(--black);
   margin-right: 8px;
 }
-.playback button {
+.playback button, .lighting button {
   width: 47px;
   height: 40px;
   border-radius: 8px;
@@ -263,13 +288,16 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
   gap: 3px;
   color: rgb(247 240 232 / 68%);
 }
-.playback svg { width: 18px; height: 18px; stroke-width: 2 }
-.playback [aria-checked=true] {
+.lighting { margin: 0 0 0 8px; justify-content: space-evenly }
+.lighting button { width: 52px }
+#holdStrobe { touch-action: none }
+:is(.playback, .lighting) svg { width: 18px; height: 18px; stroke-width: 2 }
+:is(.playback, .lighting) [aria-checked=true], #holdStrobe[aria-pressed=true] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
-.playback button:hover:enabled { background-color: rgb(247 240 232 / 15%) }
-.playback button:disabled { opacity: 0.45; cursor: default }
+:is(.playback, .lighting) button:hover:enabled { background-color: rgb(247 240 232 / 15%) }
+:is(.playback, .lighting) button:disabled { opacity: 0.45; cursor: default }
 #pause { color: var(--cream) }
 #pause svg { fill: currentColor; stroke-width: 1 }
 #pause[aria-pressed=true] { color: var(--black); background: var(--accent) }
@@ -418,120 +446,117 @@ kbd {
   .keyGroups { grid-template-columns: 1fr }
 }
 
-@media (max-width: 1840px) {
+@media (max-width: 2140px) {
   :root { --space: 14px; --gap: 13px }
   .key { padding: 0 10px }
   .fader { width: 112px }
   .scenes button { width: 36px; min-width: 36px }
   #dock { padding-block: 15px }
 }
-@media (max-width: 1650px) {
-  .tempo-buttons svg { display: none }
+@media (max-width: 1960px) {
   #output span { display: none }
   #output { padding: 0 }
-  .key { min-width: 47px }
   .tempo-buttons { gap: 5px }
 }
-@media (min-width: 1440px) and (max-width: 1530px) {
-  :root { --space: 10px; --gap: 10px }
-  .scenes button { width: 33px; min-width: 33px }
-  .playback button { width: 42px }
-  #dock .actions { gap: 2px }
-  #cue { margin-right: 0; padding: 0 8px }
-}
-@media (max-width: 1439px) {
-  :root { --gap: 17px; --space: 16px }
+@media (max-width: 1890px) {
+  :root { --gap: 14px; --space: 16px }
   #dock {
     display: grid;
-    grid-template-columns: auto auto;
-    grid-template-areas: "scenes tempo" "actions audio";
-    gap: 14px 0;
+    grid-template-columns: auto auto auto;
+    grid-template-areas: "scenes lighting tempo" "actions actions audio";
+    gap: 12px 0;
   }
   #dock .scenes { grid-area: scenes; justify-content: space-between }
+  .lighting { grid-area: lighting }
   #dock .tempo { grid-area: tempo; justify-content: space-between }
   #dock .audio { grid-area: audio; justify-content: space-between }
-  #sources:not([hidden]) { left: 58% }
+  #sources:not([hidden]) { left: 60% }
   #dock > div.actions { grid-area: actions; margin: 0; padding: 0; border: 0; justify-content: space-between }
-  #dock .actions { gap: 2px }
-  #cue { min-width: 40px; margin: 0; padding: 0 8px }
   .playback { margin: 0 }
-  .fader { width: 124px }
-  .tempo .fader { width: 142px }
-  .scenes button { width: 36px }
-  .tempo-buttons { gap: 7px }
-  .tempo-buttons svg { display: block }
+  #cue { margin: 0 }
+  .fader { width: 118px }
+  .tempo .fader { flex: 1 }
+  .tempo-buttons { gap: 8px }
+  #output span { display: inline }
+  #output { padding: 0 8px }
 }
-@media (min-width: 781px) and (max-width: 890px) {
-  :root { --space: 10px; --gap: 10px }
-  .playback button { width: 42px }
-  .actions > button { min-width: 34px }
-  .fader, .tempo .fader { width: 112px }
-  .tempo-buttons svg { display: none }
+@media (max-width: 1100px) {
+  :root { --space: 10px; --gap: 8px }
+  #output span, .tempo-buttons svg { display: none }
+  #output { padding: 0 }
+  .scenes button { width: 33px; min-width: 32px }
+  #source { width: 122px }
+  .fader { width: 104px }
+  .playback button, .lighting button { width: 44px }
 }
-@media (max-width: 780px) {
-  :root { --bottom: max(env(safe-area-inset-bottom), 12px); --gap: 12px }
+@media (max-width: 930px) {
+  #plotHint { display: none }
+  :root { --bottom: max(env(safe-area-inset-bottom), 12px) }
   #dock {
-    width: min(94vw, 420px);
+    width: min(94vw, 450px);
     grid-template-columns: 1fr;
-    grid-template-areas: "scenes" "tempo" "audio" "actions";
-    padding: 13px 15px;
-    gap: 8px;
+    grid-template-areas: "scenes" "lighting" "tempo" "audio" "actions";
+    padding: 12px;
+    gap: 7px;
   }
   #dock > div:not(.scenes) { margin-left: 0; padding-left: 0; border: 0 }
   #sources:not([hidden]) { left: 50% }
-  .scenes button { width: 38px; min-width: 35px }
-  .fader, .tempo .fader { width: auto; flex: 1 }
+  .lighting { margin: 0 }
+  .lighting button { flex: 1; height: 32px; flex-direction: row; font-size: 12px; gap: 6px }
+  .fader { width: auto; min-width: 0; flex: 1 }
+  #dock .audio { gap: 7px }
+  #source { width: 112px }
   .key { height: 38px }
   .playback { padding: 2px; gap: 1px }
   .playback button { width: 36px; height: 36px; min-width: 30px }
   .playback span { display: none }
-  .tempo-buttons svg { display: none }
   #auto { width: 70px }
   #dock .actions { gap: 1px }
-  #output { padding: 0 }
+  #cue { min-width: 40px; padding: 0 7px }
+  #spectrumPanel { padding: 4px 6px 6px }
+  #spectrumPanel header { gap: 5px }
+  #spectrumPlot { height: clamp(85px, 17dvh, 154px) }
 }
-@media (max-width: 410px) {
-  .scenes button, .actions button { width: 34px; min-width: 30px }
-  #output { width: auto }
+@media (max-width: 449px), (max-height: 530px) and (min-width: 600px) and (max-width: 930px) {
+  .scenes button { width: 32px; min-width: 30px }
+  .actions button { width: 29px; min-width: 28px }
+  #palette { width: 48px }
+  #source { width: clamp(77px, 23vw, 96px); padding: 0 6px; gap: 3px }
+  #mic, #spectrum { width: 32px; min-width: 32px }
   .tempo-buttons { gap: 4px }
   .tempo-buttons .key { min-width: 38px; padding: 0 7px }
-}
-@media (max-width: 385px), (max-height: 530px) and (min-width: 600px) and (max-width: 780px) {
-  #source { width: 28px; min-width: 28px }
-  #source span { display: none }
-  #mic { min-width: 33px; width: 33px }
-  #dock .audio { gap: 8px }
-}
-@media (max-width: 370px) {
-  #dock { padding: 11px; gap: 8px }
-  .scenes button { width: 32px }
-  #palette { width: 50px }
   .fader > span, output { font-size: 11px }
   .meter { gap: 2px }
   .meter i { width: 4px; height: 4px }
   #auto { width: 60px; font-size: 11px }
-  .actions button { width: 28px; min-width: 28px }
   #cue { padding: 0 5px; min-width: 36px }
 }
-@media (max-height: 530px) and (min-width: 781px) {
-  :root { --bottom: 8px }
-  #dock { padding-block: 9px; gap: 5px 0 }
+@media (max-width: 400px), (max-height: 530px) and (min-width: 600px) and (max-width: 758px) {
+  .audio .fader > span { flex-direction: column; align-items: flex-start }
+  #peak { font-size: 11px }
+  #source { width: 84px }
 }
-@media (max-height: 530px) and (min-width: 600px) and (max-width: 780px) {
+@media (max-height: 530px) and (min-width: 600px) {
+  :root { --bottom: 8px }
+  #dock { padding-block: 8px; gap: 5px 0 }
+  #spectrumPlot { height: clamp(72px, 19dvh, 100px) }
+}
+@media (max-height: 530px) and (min-width: 600px) and (max-width: 930px) {
   #dock {
     grid-template-columns: 1fr 1fr;
-    grid-template-areas: "scenes tempo" "actions audio";
-    width: 97vw;
-    padding: 10px;
-    gap: 4px 12px;
+    grid-template-areas: "scenes tempo" "lighting audio" "actions actions";
+    width: min(97vw, 760px);
+    padding: 8px;
+    gap: 4px 10px;
   }
-  .scenes button { width: 32px; min-width: 32px }
-  #palette { width: 48px }
-  .tempo-buttons { gap: 3px }
-  .tempo-buttons .key { min-width: 38px; padding: 0 7px }
-  #auto { width: 60px; font-size: 11px }
-  .meter { gap: 2px }
-  .fader > span, output { font-size: 11px }
-  .actions button { width: 28px; min-width: 28px }
-  #cue { padding: 0 5px; min-width: 36px }
+  .playback button { flex-direction: row; width: auto; padding: 0 7px; gap: 4px }
+  .playback span { display: inline }
+  #dock .actions > button { width: 40px }
+  .lighting button { width: auto }
+  .lighting { align-self: center }
+  #sources:not([hidden]) { left: 70% }
+}
+@media (max-height: 540px) and (max-width: 599px) {
+  #dock { padding-block: 6px; gap: 3px }
+  #spectrumPlot { height: 76px }
 }

@@ -81,7 +81,6 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   if (!gl) throw new Error('WebGL2 is unavailable. Enable graphics acceleration or try another browser.')
   const uniforms = program(gl)
   gl.disable(gl.DITHER)
-  gl.clearColor(9 / 255, 9 / 255, 8 / 255, 1)
   return {
     resize(w: number, h: number, scale: number) {
       // Cap supersampling on very large displays. All coordinates stay in CSS pixels.
@@ -95,12 +94,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     blackout() {
       gl.clearColor(0, 0, 0, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.clearColor(9 / 255, 9 / 255, 8 / 255, 1)
     },
-    draw(mesh: Geometry, ink: Float32Array) {
+    draw(mesh: Geometry, ink: Float32Array, white: boolean) {
+      if (white) gl.clearColor(1, 1, 1, 1)
+      else gl.clearColor(9 / 255, 9 / 255, 8 / 255, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.uniform3fv(uniforms.primary, ink, 0, 3)
-      gl.uniform3fv(uniforms.secondary, ink, 3, 3)
+      if (white) gl.uniform3f(uniforms.secondary, 9 / 255, 9 / 255, 8 / 255)
+      else gl.uniform3fv(uniforms.secondary, ink, 3, 3)
       gl.uniform1i(uniforms.profile, mesh.profile)
       gl.uniform1f(uniforms.sides, mesh.sides)
       gl.uniform4fv(uniforms.shape, mesh.shape, 0, mesh.count * 4)

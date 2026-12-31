@@ -14,10 +14,14 @@ export function sourceMenu(audio: AudioInput) {
   function update() {
     const input = audio.selected
     const name = inputNames[input.kind]
-    const label = input.kind === 'mixer' ? name + ' · ' + input.label : name
+    const active = audio.name
+    const label = active && active !== name ? name + ' · ' + active : name
     picker.title = 'Audio source · ' + label
     picker.setAttribute('aria-label', 'Audio source, ' + label)
-    picker.querySelector('span')!.textContent = { mic: 'Mic', system: 'System', mixer: 'Mixer' }[input.kind]
+    picker.querySelector('span')!.textContent = active || { mic: 'Mic', system: 'System audio', mixer: 'Mixer' }[input.kind]
+    const status = document.getElementById('liveSource')!
+    status.hidden = !active
+    status.textContent = active ? 'Listening to ' + active : ''
     toggle.querySelector('use')!.setAttribute('href', '#' + input.kind + 'Icon')
     toggle.setAttribute('aria-label', label)
     toggle.setAttribute('aria-pressed', String(audio.live))

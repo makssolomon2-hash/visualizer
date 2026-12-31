@@ -22,7 +22,7 @@
         <div><strong>Cue</strong><span id="cueName"></span></div>
       </div>
       <div class="takes">
-        <button id="take" class="key" title="Take now (Space)">Take <kbd>Space</kbd></button>
+        <button id="take" class="key" title="Take now (G)">Take <kbd>G</kbd></button>
         <button id="beat" class="key" title="Take on the next beat (Enter)" aria-pressed="false">Beat <kbd>↵</kbd></button>
         <button id="bar" class="key" title="Take on the next bar (Shift + Enter)" aria-pressed="false">Bar <kbd>⇧↵</kbd></button>
         <button id="cancel" title="Cancel cue (Esc)" aria-label="Cancel cue">
@@ -31,6 +31,18 @@
       </div>
     </section>
     <section id="dock" aria-label="Visualizer controls">
+      <section id="spectrumPanel" aria-label="Input spectrum" hidden>
+        <header>
+          <strong>Spectrum</strong>
+          <span id="spectrumInput"></span>
+          <span id="plotHint">Click a peak to mark harmonics</span>
+          <output id="peak"></output>
+          <button id="closeSpectrum" aria-label="Hide spectrum" title="Hide spectrum (V)">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </header>
+        <canvas id="spectrumPlot" aria-label="Live spectrum from 20 Hz to 20 kHz with peak frequencies. Select a peak to mark its harmonics."></canvas>
+      </section>
       <div class="scenes" role="group" aria-label="Visual mode">
         <button data-scene="hexagons" aria-label="Hexagon tunnel" title="Hexagon tunnel (1)" aria-pressed="true">
           <svg viewBox="0 0 24 24"><path d="m2 12 5-8.6h10l5 8.6-5 8.6H7Z"/></svg>
@@ -55,6 +67,20 @@
         </button>
       </div>
       <section id="palettes" aria-label="Choose a color palette" hidden></section>
+      <section class="lighting" aria-label="Background lighting">
+        <button id="white" role="switch" aria-label="White mode" aria-checked="false" title="White background with dark outlines (W)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17Z"/></svg>
+          <span>White</span>
+        </button>
+        <button id="strobe" role="switch" aria-label="Beat strobe" aria-checked="false" title="Toggle full-background flashes on the beat (Shift + X)">
+          <svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+          <span>Strobe</span>
+        </button>
+        <button id="holdStrobe" aria-label="Hold for strobe" aria-pressed="false" title="Hold for full-background flashes (hold X)">
+          <svg viewBox="0 0 24 24"><path d="M8 13V6a2 2 0 0 1 4 0v5l5 1a3 3 0 0 1 2.4 3.6L18.5 21h-9l-5-6a1.8 1.8 0 0 1 2.4-2.7L8 13ZM4.5 7a5.5 5.5 0 0 1 11 0"/></svg>
+          <span>Hold</span>
+        </button>
+      </section>
       <div class="tempo">
         <div class="fader">
           <div class="readout">
@@ -68,7 +94,7 @@
             <svg viewBox="0 0 24 24"><path d="M9 10V7a2 2 0 0 1 4 0v6-1.6l5.5 1.5c1.7.5 2.3 1.7 2 3.3l-1 5.3H10l-5.3-6.2C3.2 13.4 5 11.6 7 12.8l2 1.3V10ZM5 7a6 6 0 0 1 12 0"/></svg>
             Tap
           </button>
-          <button id="sync" class="key" title="Sync downbeat now (S)" aria-label="Sync downbeat">
+          <button id="sync" class="key" title="Sync downbeat now (S or Space)" aria-label="Sync downbeat">
             <svg viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a7.8 7.8 0 0 1 13-2.7L20 10M4 14l2.4 3.7A7.8 7.8 0 0 0 19.4 15"/></svg>
             Sync
           </button>
@@ -92,13 +118,14 @@
           </button>
           <section id="sources" aria-label="Audio source" hidden>
             <div id="sourceKinds">
+              <p id="liveSource" hidden></p>
               <button data-source="mic">
                 <svg viewBox="0 0 24 24"><path id="micIcon" d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg>
                 <span>Microphone<small>Default audio input</small></span>
               </button>
               <button data-source="system">
                 <svg viewBox="0 0 24 24"><path id="systemIcon" d="M2 4h20v14H2ZM9 21h6m-3 0v-3M7 10v2m3-5v8m4-6v4m3-3v2"/></svg>
-                <span>System audio<small>Share a tab or screen with audio</small></span>
+                <span>System audio<small>Share a tab, window or screen with audio</small></span>
               </button>
               <button data-source="mixer">
                 <svg viewBox="0 0 24 24"><path id="mixerIcon" d="M5 3v9m0 4v5m7-18v4m0 4v10m7-18v10m0 4v4M3 12h4v4H3ZM10 7h4v4h-4Zm7 6h4v4h-4Z"/></svg>
@@ -114,6 +141,9 @@
             </div>
           </section>
         </div>
+        <button id="spectrum" class="key" aria-label="Spectrum" aria-expanded="false" aria-controls="spectrumPanel" title="Input spectrum (V)">
+          <svg viewBox="0 0 24 24"><path d="M2 19h20M2 16l3-6 2 3 3-10 3 12 3-7 3 7 3-3"/></svg>
+        </button>
         <label class="fader">
           <span>Sensitivity <output id="sensValue" for="sens">60%</output></span>
           <input id="sens" type="range" min="0" max="100" value="60" aria-label="Input sensitivity">
@@ -180,7 +210,7 @@
           <ul>
             <li>Start or cancel preview <kbd>Q</kbd></li>
             <li>Preview scene <kbd>Shift + 1–6</kbd></li>
-            <li>Take now <kbd>Space</kbd></li>
+            <li>Take now <kbd>G</kbd></li>
             <li>Take next beat <kbd>Enter</kbd></li>
             <li>Take next bar <kbd>Shift + Enter</kbd></li>
             <li>Cancel cue <kbd>Esc</kbd></li>
@@ -205,7 +235,7 @@
             <li>Rotation and travel <kbd>R</kbd></li>
             <li>Beat and audio pulses <kbd>U</kbd></li>
             <li>Tap tempo <kbd>T</kbd></li>
-            <li>Sync downbeat <kbd>S</kbd></li>
+            <li>Sync downbeat <kbd>S / Space</kbd></li>
             <li>Auto sync <kbd>A</kbd></li>
             <li>Adjust BPM by 1 <kbd>↓ / ↑</kbd></li>
             <li>Adjust BPM by 5 <kbd>Shift + ↓ / ↑</kbd></li>
@@ -215,14 +245,18 @@
           <h2>Audio &amp; controls</h2>
           <ul>
             <li>Selected audio input <kbd>M</kbd></li>
+            <li>Input spectrum <kbd>V</kbd></li>
             <li>Sensitivity <kbd>[ / ]</kbd></li>
             <li>Reaction <kbd>− / +</kbd></li>
             <li>Flash accents <kbd>L</kbd></li>
+            <li>White background <kbd>W</kbd></li>
+            <li>Beat strobe <kbd>Shift + X</kbd></li>
+            <li>Momentary strobe <kbd>Hold X</kbd></li>
             <li>Hide controls / this guide <kbd>H / ?</kbd></li>
           </ul>
         </section>
       </div>
-      <p>Cue lets you try scenes and colors privately. Press Space to send the preview live or Esc to discard it. Playback controls affect both screens.</p>
+      <p>Cue lets you try scenes and colors privately. Press G to send the preview live or Esc to discard it. Strobe flashes the entire background on both screens. Press Esc to stop it.</p>
     </dialog>
     <noscript>Enable JavaScript to run this visualizer.</noscript>
   </main>

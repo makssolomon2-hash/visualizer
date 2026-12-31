@@ -5,6 +5,35 @@ export type Input = { kind: 'mic' } | { kind: 'system' } |
 
 export const inputNames = { mic: 'Microphone', system: 'System audio', mixer: 'Mixer' }
 
+type DisplayTrack = MediaStreamTrack & { getCaptureHandle?: () => { origin?: string } | null }
+
+// Shared screens often have private browser IDs for labels. Use only a
+// human-readable name, or the capture surface if the browser hides the name.
+function readableLabel(track?: MediaStreamTrack) {
+  const label = track?.label?.trim() ?? ''
+  return /^(?:[\w-]+:\/\/|(?:screen|window|monitor|tab|web-contents):[-\d:]+$|[\da-f-]{32,}$)/i.test(label) ? '' : label
+}
+
+export function sourceName(input: Input, stream: MediaStream) {
+  const audio = readableLabel(stream.getAudioTracks()[0])
+  if (input.kind === 'mixer') return input.label
+  if (input.kind === 'mic') return audio || 'Microphone'
+
+  const video: DisplayTrack | undefined = stream.getVideoTracks()[0]
+  const surface = video?.getSettings?.().displaySurface
+  const title = readableLabel(video)
+  if (audio && !/^(?:tab|window|desktop|system|screen|shared|browser) audio$|^audio$/i.test(audio)) return audio
+  if (title && !/^(?:screen|window|monitor|tab|browser|entire screen)$/i.test(title)) return title
+  if (surface === 'browser') {
+    // A tab can voluntarily expose its origin. Never display opaque handle tokens.
+    const origin = video?.getCaptureHandle?.()?.origin
+    return origin && /^https?:\/\//i.test(origin) ? new URL(origin).hostname : 'Tab audio'
+  }
+  if (surface === 'window') return 'Window audio'
+  if (surface === 'monitor') return 'Entire screen'
+  return audio || 'System audio'
+}
+
 const rawAudio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
 
 function release(stream?: MediaStream) {
@@ -41,7 +70,8 @@ function capture(input: Input) {
     const options = {
       video: { frameRate: { ideal: 1 } },
       audio: { ...rawAudio, suppressLocalAudioPlayback: false },
-      systemAudio: 'include'
+      systemAudio: 'include',
+      windowAudio: 'window'
     }
     return navigator.mediaDevices.getDisplayMedia(options)
   }
@@ -71,8 +101,9 @@ export class AudioInput {
   private stream?: MediaStream
   private source?: MediaStreamAudioSourceNode
   private analyser?: AnalyserNode
+  private detail?: AnalyserNode
   private bins = new Float32Array(FFT_SIZE / 2)
-  private onChange: (event: 'pending' | 'connected' | 'stopped' | 'failed', message?: string) => void
+  private onChange: (event: 'pending' | 'connected' | 'stopped' | 'failed' | 'renamed', message?: string) => void
 
   constructor(onChange: AudioInput['onChange']) {
     this.onChange = onChange
@@ -80,8 +111,28 @@ export class AudioInput {
 
   get live() { return !!this.stream }
 
+  get name() {
+    return this.stream ? sourceName(this.selected, this.stream) : ''
+  }
+
   get analysisDelay() {
     return this.context ? 500 * FFT_SIZE / this.context.sampleRate : 0
+  }
+
+  // Keep the longer spectrum window out of the low-latency beat detector.
+  spectrumTap(visible: boolean) {
+    if (!visible && this.detail) {
+      this.source?.disconnect(this.detail)
+      this.detail = undefined
+    }
+    if (visible && !this.detail && this.source && this.context) {
+      const detail = this.context.createAnalyser()
+      detail.fftSize = this.context.sampleRate > 64000 ? 32768 : 16384
+      detail.smoothingTimeConstant = 0.32
+      this.source.connect(detail)
+      this.detail = detail
+    }
+    return this.detail
   }
 
   toggle() {
@@ -123,6 +174,9 @@ export class AudioInput {
       this.spectrum = new Spectrum(context.sampleRate)
       this.selected = input
       this.pending = false
+      stream.getVideoTracks()[0]?.addEventListener('capturehandlechange', () => {
+        if (this.stream === stream) this.onChange('renamed')
+      })
       for (const track of stream.getTracks()) {
         track.addEventListener('ended', () => {
           if (this.stream !== stream) return
@@ -148,7 +202,7 @@ export class AudioInput {
     this.source?.disconnect()
     this.analyser?.disconnect()
     release(this.stream)
-    this.stream = this.source = this.analyser = undefined
+    this.stream = this.source = this.analyser = this.detail = undefined
   }
 
   stop(message?: string) {

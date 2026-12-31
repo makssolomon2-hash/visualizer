@@ -69,3 +69,29 @@ export class FlashGate {
     return this.enabled ? Math.pow(clamp(1 - (now - this.last) / 160), 2) : 0
   }
 }
+
+// All full-background hits use one cooldown, including repeated taps,
+// mode changes and manual beat resets. Never replay skipped beats.
+export class Strobe {
+  mode: 'off' | 'sync' | 'hold' = 'off'
+  private last = -Infinity
+  private until = -Infinity
+  private immediate = false
+
+  set(mode: Strobe['mode']) {
+    this.mode = mode
+    this.immediate = mode === 'hold'
+    this.until = -Infinity
+  }
+
+  sample(now: number, beatIndex: number, newBeat: boolean, bpm: number) {
+    if (this.mode === 'off') return false
+    const accent = newBeat && (bpm <= 125 || beatIndex % 2 === 0)
+    if ((this.immediate || accent) && now - this.last >= 460) {
+      this.last = now
+      this.until = now + 95
+    }
+    this.immediate = false
+    return now < this.until
+  }
+}
