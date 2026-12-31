@@ -29,6 +29,15 @@ export class BeatClock {
   sync(now: number) {
     this.offset = -this.motion(now)
   }
+
+  // Match a measured kick to the nearest beat without restarting a bar or
+  // jumping the geometry. Only the initial lock needs a full phase reset.
+  follow(bpm: number, kickTime: number, now: number, first: boolean) {
+    this.change(bpm, now)
+    if (first) return this.sync(kickTime)
+    const beat = this.beats(kickTime)
+    this.offset += clamp((Math.round(beat) - beat) * 0.4, -0.08, 0.08)
+  }
 }
 
 export class TapTempo {

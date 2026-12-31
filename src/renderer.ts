@@ -65,7 +65,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   return {
     resize(w: number, h: number, scale: number) {
       // Cap supersampling on very large displays. All coordinates stay in CSS pixels.
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(5_000_000 / (w * h))) * scale
+      const ratio = Math.min(canvas.ownerDocument.defaultView?.devicePixelRatio || 1,
+        2, Math.sqrt(5_000_000 / (w * h))) * scale
       canvas.width = Math.max(1, Math.round(w * ratio))
       canvas.height = Math.max(1, Math.round(h * ratio))
       gl.viewport(0, 0, canvas.width, canvas.height)

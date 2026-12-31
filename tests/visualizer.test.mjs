@@ -20,6 +20,20 @@ test('BPM changes preserve phase and stay within the slider bounds', () => {
   assert.equal(clock.motion(61600), 221.5)
 })
 
+test('auto sync aligns to a measured kick without moving geometry or losing the bar', () => {
+  const clock = new BeatClock(0)
+  const motion = clock.motion(1000)
+  clock.follow(120, 980, 1000, true)
+  assert.equal(clock.motion(1000), motion)
+  assert.ok(Math.abs(clock.beats(980)) < 1e-10)
+  assert.ok(Math.abs(clock.beats(1480) - 1) < 1e-10)
+  const before = clock.beats(1500)
+  clock.follow(120, 1500, 1520, false)
+  assert.ok(clock.beats(1500) > 1 && clock.beats(1500) < before)
+  assert.equal(clock.bpm, 120)
+  assert.ok(Math.abs(clock.beats(6520) - clock.beats(1520) - 10) < 1e-10)
+})
+
 test('tap tempo drops double hits, trims outliers, and starts fresh after a pause', () => {
   const taps = new TapTempo()
   assert.equal(taps.tap(0), undefined)
@@ -81,6 +95,16 @@ test('sensitivity boosts weak input, and sustained bass gives one decaying pulse
   assert.ok(meter.pulse < 0.001)
   for (let i = 80; i < 105; i++) meter.update(null, i * 16, 0.016, 1)
   meter.update(data, 1680, 0.016, 1)
+  assert.equal(meter.kick, true)
+})
+
+test('kick detection still sees attacks over bass that saturates the visual envelope', () => {
+  const meter = new Spectrum(48000)
+  const loud = bins(95, -20)
+  for (let i = 0; i < 80; i++) meter.update(loud, i * 16, 0.016, 1)
+  assert.ok(meter.bass > 0.99 && meter.bass <= 1)
+  assert.equal(meter.kick, false)
+  meter.update(bins(95, -6), 1280, 0.016, 1)
   assert.equal(meter.kick, true)
 })
 

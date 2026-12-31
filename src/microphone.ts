@@ -16,6 +16,10 @@ export class Microphone {
     this.onChange = onChange
   }
 
+  get analysisDelay() {
+    return this.context ? 500 * FFT_SIZE / this.context.sampleRate : 0
+  }
+
   async toggle() {
     if (this.state !== 'off') return this.stop()
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {

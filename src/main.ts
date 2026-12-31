@@ -2,6 +2,8 @@ import { Geometry, type Scene } from './geometry.ts'
 import { Microphone } from './microphone.ts'
 import { createRenderer } from './renderer.ts'
 import { BeatClock, FlashGate, TapTempo } from './timing.ts'
+import { BeatTracker } from './tracker.ts'
+import { Projector } from './projector.ts'
 
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T
 const canvas = byId<HTMLCanvasElement>('stage')
@@ -17,6 +19,9 @@ const clock = new BeatClock(performance.now())
 const taps = new TapTempo()
 const gate = new FlashGate()
 const mesh = new Geometry()
+const tracker = new BeatTracker()
+const auto = byId('auto')
+const output = byId('output')
 
 let scene: Scene = 'triangles'
 let start = 0
@@ -25,6 +30,8 @@ let previousBeat = -1
 let noticeTimer = 0
 let idleTimer = 0
 let hidden = false
+let autoSync = false
+let lastMatch = -Infinity
 
 function notify(message: string, persistent = false) {
   window.clearTimeout(noticeTimer)
@@ -47,17 +54,25 @@ function paintSlider(input: HTMLInputElement) {
   const ratio = (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min))
   input.style.setProperty('--value', ratio * 100 + '%')
 }
-function changeBpm(value: number, now: number) {
-  clock.change(value, now)
+function showBpm() {
   bpm.value = tempoControl.value = String(clock.bpm)
   paintSlider(tempoControl)
+}
+function changeBpm(value: number, now: number) {
+  if (autoSync) setAuto(false)
+  clock.change(value, now)
+  showBpm()
 }
 tempoControl.oninput = () => changeBpm(tempoControl.valueAsNumber, performance.now())
 bpm.onfocus = () => bpm.select()
 bpm.oninput = () => {
+  if (autoSync) setAuto(false)
   if (bpm.validity.valid && bpm.value) changeBpm(bpm.valueAsNumber, performance.now())
 }
-bpm.onblur = () => changeBpm(bpm.valueAsNumber, performance.now())
+bpm.onblur = () => {
+  if (autoSync) showBpm()
+  else changeBpm(bpm.valueAsNumber, performance.now())
+}
 bpm.onkeydown = event => {
   if (event.key === 'Enter' || event.key === 'Escape') bpm.blur()
 }
@@ -74,6 +89,7 @@ for (const input of [sens, reaction]) {
 function cue(tap: boolean) {
   const now = performance.now()
   if (tap) {
+    if (autoSync) setAuto(false)
     const estimate = taps.tap(now)
     if (estimate) changeBpm(estimate, now)
   }
@@ -97,10 +113,50 @@ const mic = new Microphone((state, message) => {
   button.setAttribute('aria-busy', String(state === 'pending'))
   button.title = state === 'off' ? 'Enable microphone (M)' :
     state === 'pending' ? 'Cancel microphone request (M)' : 'Disable microphone (M)'
+  if (state === 'off' && autoSync) setAuto(false)
   if (message) notify(message)
 })
 byId('mic').onclick = () => void mic.toggle()
-window.addEventListener('pagehide', () => mic.stop())
+
+function showAuto() {
+  const locked = Number.isFinite(lastMatch)
+  auto.setAttribute('aria-pressed', String(autoSync))
+  auto.dataset.locked = String(locked)
+  auto.querySelector('span')!.textContent = !autoSync ? 'Auto' : locked ? 'Locked' : 'Listening'
+  auto.title = !autoSync ? 'Auto sync from microphone (A)' : locked ?
+    'Following microphone tempo. Click for manual tempo (A)' :
+    'Waiting for a regular kick pattern. Click for manual tempo (A)'
+}
+
+function setAuto(enabled: boolean) {
+  autoSync = enabled
+  lastMatch = -Infinity
+  tracker.reset()
+  showAuto()
+  if (enabled && mic.state === 'off') void mic.toggle()
+  else if (!enabled && mic.state === 'pending') mic.stop()
+}
+auto.onclick = () => setAuto(!autoSync)
+
+function trackBeat(now: number, onset: boolean) {
+  if (Number.isFinite(lastMatch) && now - lastMatch > 3000) {
+    lastMatch = -Infinity
+    // The tracker forgets old hits on silence, but can keep collecting
+    // evidence for a new, slower tempo during a transition.
+    showAuto() // Let the clock coast through a breakdown.
+  }
+  const estimate = tracker.update(now, onset)
+  if (!estimate) return
+  const first = !Number.isFinite(lastMatch)
+  const previous = clock.bpm
+  clock.follow(estimate.bpm, estimate.beatTime - mic.analysisDelay, now, first)
+  lastMatch = now
+  if (first) {
+    previousBeat = -1
+    showAuto()
+  }
+  if (previous !== clock.bpm && document.activeElement !== bpm) showBpm()
+}
 byId('flash').onclick = () => {
   gate.enabled = !gate.enabled
   byId('flash').setAttribute('aria-checked', String(gate.enabled))
@@ -148,6 +204,8 @@ document.addEventListener('keydown', event => {
     case 'h': togglePanel(); break
     case 'f': void fullscreen(); break
     case 'm': void mic.toggle(); break
+    case 'a': setAuto(!autoSync); break
+    case 'p': projector.open(); break
     case 't': cue(true); break
     case 's': cue(false); break
     case '1': case '2': case '3': choose(scenes[Number(event.key) - 1]); break
@@ -164,6 +222,21 @@ let animationFrame = 0
 let resolution = 1
 let elapsed = 0
 let frames = 0
+let driver: Window = window
+
+const projector = new Projector(() => {
+  output.setAttribute('aria-pressed', String(projector.active))
+  output.title = projector.active ? 'Focus visuals-only window (P)' : 'Open visuals-only window (P)'
+  if (driver === projector.driver) return
+  if (!driver.closed) driver.cancelAnimationFrame(animationFrame)
+  driver = projector.driver
+  animationFrame = driver.requestAnimationFrame(render)
+}, notify)
+output.onclick = () => projector.open()
+window.addEventListener('pagehide', () => {
+  mic.stop()
+  projector.close()
+})
 
 function measure() {
   panelSpace = panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom)
@@ -177,31 +250,39 @@ function resize() {
 window.addEventListener('resize', resize)
 new ResizeObserver(measure).observe(panel)
 
-function render(now: number) {
-  if (!renderer) return
-  animationFrame = requestAnimationFrame(render)
+function render() {
+  // Both screens use the controller's time origin, regardless of which
+  // window owns the current animation callback.
+  const now = performance.now()
+  animationFrame = driver.requestAnimationFrame(render)
   const delta = now - lastTime
   const dt = Math.min(0.1, Math.max(0, delta / 1000))
   lastTime = now
 
   // Keep the stage centered as controls slide out. No layout reads per frame.
   inset += ((hidden ? 0 : panelSpace) - inset) * (1 - Math.exp(-dt * 16))
+  const signal = mic.sample(now, dt, sens.valueAsNumber * 0.01)
+  if (autoSync && mic.state === 'live') trackBeat(now, signal.kick)
   const beat = clock.beats(now)
   const count = Math.floor(beat)
-  const down = count !== previousBeat
+  const down = count > previousBeat
   if (down) {
     previousBeat = count
     meter.forEach((dot, i) => dot.classList.toggle('lit', i === (count & 3)))
   }
 
-  const signal = mic.sample(now, dt, sens.valueAsNumber * 0.01)
   const amount = reaction.valueAsNumber * 0.01
   const mid = signal.mids * amount
   spin += mid * dt * 0.65
   const flash = gate.sample(now, down || (signal.kick && amount > 0))
-  mesh.compose(scene, width, Math.max(1, height - inset), clock.motion(now) - start, beat,
-    spin, signal.bass * amount, mid, signal.pulse * amount)
-  renderer.draw(mesh, signal.highs * amount, flash)
+  const motion = clock.motion(now) - start
+  const bass = signal.bass * amount
+  const kick = signal.pulse * amount
+  const highs = signal.highs * amount
+  projector.draw(scene, motion, beat, spin, bass, mid, kick, highs, flash)
+  if (!renderer || document.hidden) return
+  mesh.compose(scene, width, Math.max(1, height - inset), motion, beat, spin, bass, mid, kick)
+  renderer.draw(mesh, highs, flash)
 
   // Sustained slow frames (e.g. a software GPU driving a projector) reduce
   // backing resolution only. Timing and stroke widths are unaffected.
@@ -225,7 +306,6 @@ function initialize() {
     inset = hidden ? 0 : panelSpace
     lastTime = performance.now()
     notify('')
-    animationFrame = requestAnimationFrame(render)
   } catch (error) {
     console.error(error)
     notify('WebGL2 could not start. Enable graphics acceleration or try another browser.', true)
@@ -233,9 +313,9 @@ function initialize() {
 }
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault()
-  cancelAnimationFrame(animationFrame)
   renderer = undefined
   notify('Graphics interrupted. Waiting for WebGL2 to recover…', true)
 })
 canvas.addEventListener('webglcontextrestored', initialize)
 initialize()
+animationFrame = driver.requestAnimationFrame(render)

@@ -41,6 +41,10 @@
             <svg viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a7.8 7.8 0 0 1 13-2.7L20 10M4 14l2.4 3.7A7.8 7.8 0 0 0 19.4 15"/></svg>
             Sync
           </button>
+          <button id="auto" class="key" aria-pressed="false" aria-label="Auto sync from microphone" title="Auto sync from microphone (A)">
+            <svg viewBox="0 0 24 24"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"/></svg>
+            <span aria-live="polite">Auto</span>
+          </button>
         </div>
       </div>
       <div class="audio">
@@ -61,9 +65,13 @@
         </label>
       </div>
       <div class="actions">
-        <button id="flash" role="switch" aria-checked="false" title="Rate-limited flash accents">
+        <button id="flash" role="switch" aria-label="Flash" aria-checked="false" title="Rate-limited flash accents">
           <svg viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></svg>
-          Flash <span class="switch" aria-hidden="true"></span>
+          <span class="flash-label">Flash</span> <span class="switch" aria-hidden="true"></span>
+        </button>
+        <button id="output" title="Open visuals-only window (P)" aria-label="Projector output" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+          <span>Output</span>
         </button>
         <button id="full" title="Enter fullscreen (F)" aria-label="Enter fullscreen">
           <svg viewBox="0 0 24 24">
