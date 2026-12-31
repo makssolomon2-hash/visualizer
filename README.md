@@ -6,7 +6,7 @@ Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript 
 
 Use Node.js 24 and npm. From this folder, run `npm ci` and then `npm run dev`. Open the loopback address that Vite prints. The browser needs WebGL2. Use a localhost address or HTTPS for microphone access.
 
-- `npm test` runs the clock, tap, flash, spectrum, pulse and geometry checks using Node's test runner.
+- `npm test` checks cue isolation, scheduled changes, timing, audio analysis, geometry and palette transitions.
 - `npm run build` type-checks and builds the production app in `dist/`.
 - `npm run preview` serves the production build locally.
 - `npm run portable` also creates `dist/Triad.html`, a self-contained copy you can open directly in a browser. If a browser blocks microphone access from local files, use the local server.
@@ -19,6 +19,21 @@ Use Node.js 24 and npm. From this folder, run `npm ci` and then `npm run dev`. O
 4. Return to the laptop to operate the set. The output draws only the visual, with no control panel, cursor or notifications. Both windows share one microphone and clock.
 
 Press **P** again on the controller to focus the existing output. Close the output window to end projection without stopping the controller. Keep the controller page open while playing. Closing or reloading it ends the output and releases the microphone.
+
+## Cue a change from the laptop
+
+Keep the controller window focused. Press **?** or click the keyboard icon to see the shortcuts. **1–6** switch scenes immediately in normal operation.
+
+1. Press **Shift + 4** to preview Bloom while the audience continues seeing the current scene. You can also press **Q** or click **Cue** to start with a copy of the live scene.
+2. Try different scenes with **1–6** or **← / →**. Press **C** to change the preview palette. The Live and Cue labels show both choices.
+3. Use **Space** to send the preview live immediately, **Enter** to wait for the next beat, or **Shift + Enter** to wait for the next four-beat bar. The highlighted control shows the selected timing.
+4. Press **Esc** to discard the preview and any pending change. Choosing a different scene or palette also clears a scheduled change so you can check your edit before sending it live.
+
+With Output connected, the laptop previews the cue full-size and the small monitor shows the live scene. Without Output, the main canvas stays live and the small monitor previews the cue. Taking a cue preserves its animation and palette fade. The microphone, BPM, audio settings and flash switch affect both views.
+
+Scheduled changes follow BPM edits. A manual downbeat sync or a new Auto Sync lock counts as a downbeat, including for a queued bar. For a precise bar change, use **S** on beat one before scheduling.
+
+Press **B** for blackout. With a projector open, only the audience output goes black. The laptop continues to animate and the clock keeps running. On a single screen, blackout clears the main canvas. Press **B** again to restore the current live scene.
 
 ## Follow the microphone
 
@@ -41,23 +56,33 @@ Use the six scene buttons or press a number key. The current BPM, beat grid and 
 | 5 | Waves | Nine ribbons bend across the screen and swell on each beat. |
 | 6 | Iris | Sixteen curved blades spiral around a pulsing aperture. |
 
-Click the split-color circle next to the scene icons to choose **Apricot**, **Glacier**, **Orchid**, **Citrus**, **Ember** or **Mono**. Press **C** to cycle forward or **Shift + C** to cycle backward, even with controls hidden. The colors fade together over 280 ms on both screens. You can also use the arrow keys inside the picker, Enter to select or Escape to close it.
+Click the split-color circle next to the scene icons to choose **Apricot**, **Glacier**, **Orchid**, **Citrus**, **Ember** or **Mono**. Press **C** to cycle forward or **Shift + C** to cycle backward, even with controls hidden. The colors fade over 280 ms. You can also use the arrow keys inside the picker, Enter to select or Escape to close it.
 
 ## Live controls
 
 | Key | Action |
 | --- | --- |
-| 1–6 | Select a scene. |
+| ? | Show or close the shortcut guide. |
+| 1–6 / ← / → | Select a scene directly or cycle through them. |
+| Q / Shift + 1–6 | Toggle Cue or load a specific scene into preview. |
 | C / Shift + C | Next or previous palette. |
+| Space | Take the preview live now. |
+| Enter / Shift + Enter | Take on the next beat or bar. |
+| Esc | Close an open menu or cancel the cue. |
+| B | Black out or restore the live output. |
 | T | Tap tempo. Tap twice or more to set the BPM. |
 | S | Sync the downbeat to this instant without resetting the rotation. |
+| ↓ / ↑ | Lower or raise BPM by one. Hold Shift for five. |
 | A | Toggle automatic tempo and beat tracking. |
 | M | Toggle the microphone. The button turns orange during capture. |
+| [ / ] | Decrease or increase sensitivity by five percentage points. |
+| − / + | Decrease or increase audio reaction by five percentage points. |
+| L | Toggle rate-limited flash accents. |
 | P | Open or focus the audience output. |
 | F | Toggle fullscreen in the active window. |
 | H | Hide or restore the panel. You can also tap the hidden stage to restore it. |
 
-Set the tempo from 60 to 220 using the slider or by typing in the number field. The four dots show the current beat in the bar. Tap or use Sync on the first beat of the track. The clock stays at your chosen tempo even in silence.
+Set the tempo from 60 to 220 using the slider or by typing in the number field. Press Enter to leave the field and resume shortcuts. Arrow keys adjust a focused slider. The four dots show the current beat in the bar. Tap or use Sync on the first beat of the track. The clock stays at your chosen tempo even in silence.
 
 Sensitivity adjusts the input level used by the analyzer. Reaction scales the amount of audio-driven motion and brightness. At zero, the selected tempo still animates the visuals. Bass expands the shapes, mids add spin and change the spacing or arc openings, and highs lift the brightness. A new low-frequency attack adds a short pulse.
 
@@ -70,5 +95,6 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/renderer.ts` generates paired vertices in a WebGL2 vertex shader. One instanced triangle strip draw renders a scene. The canvas adapts to sustained low frame rates.
 - `src/timing.ts` provides the tempo clock, tap estimator and flash rate limit.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
-- `src/projector.ts` renders the same animation in a separate WebGL2 canvas at the audience display's aspect ratio.
+- `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
+- `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.
 - `src/microphone.ts` and `src/spectrum.ts` handle capture, band envelopes and kick detection. Microphone audio stays in the browser. The app does not record, transmit or play back the input. Hiding controls leaves capture active. Press M to release the microphone.

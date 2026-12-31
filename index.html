@@ -12,6 +12,24 @@
   <main>
     <canvas id="stage" aria-label="Animated Hexagon tunnel"></canvas>
     <p id="notice" role="status" hidden></p>
+    <button id="blackout" hidden title="Restore output (B)">Blackout <kbd>B</kbd> Restore</button>
+    <section id="cueBar" aria-label="Live cue" hidden>
+      <div class="monitor">
+        <span id="monitorLabel">Cue</span>
+      </div>
+      <div id="lookStatus" aria-live="polite">
+        <div><strong>Live</strong><span id="liveName"></span></div>
+        <div><strong>Cue</strong><span id="cueName"></span></div>
+      </div>
+      <div class="takes">
+        <button id="take" class="key" title="Take now (Space)">Take <kbd>Space</kbd></button>
+        <button id="beat" class="key" title="Take on the next beat (Enter)" aria-pressed="false">Beat <kbd>↵</kbd></button>
+        <button id="bar" class="key" title="Take on the next bar (Shift + Enter)" aria-pressed="false">Bar <kbd>⇧↵</kbd></button>
+        <button id="cancel" title="Cancel cue (Esc)" aria-label="Cancel cue">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+    </section>
     <section id="dock" aria-label="Visualizer controls">
       <div class="scenes" role="group" aria-label="Visual mode">
         <button data-scene="triangles" aria-label="Triangle vortex" title="Triangle vortex (1)" aria-pressed="false">
@@ -78,13 +96,17 @@
         </label>
       </div>
       <div class="actions">
-        <button id="flash" role="switch" aria-label="Flash" aria-checked="false" title="Rate-limited flash accents">
+        <button id="flash" role="switch" aria-label="Flash" aria-checked="false" title="Rate-limited flash accents (L)">
           <svg viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></svg>
           <span class="flash-label">Flash</span> <span class="switch" aria-hidden="true"></span>
         </button>
+        <button id="cue" class="key" title="Preview a scene and palette (Q)" aria-pressed="false">Cue</button>
         <button id="output" title="Open visuals-only window (P)" aria-label="Projector output" aria-pressed="false">
           <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
           <span>Output</span>
+        </button>
+        <button id="keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2.5"/><path d="M5 9h.4m3 0h.4m3 0h.4m3 0h.4m3 0h.4M5 12h.4m3 0h.4m3 0h.4m3 0h.4m3 0h.4M8 15h8"/></svg>
         </button>
         <button id="full" title="Enter fullscreen (F)" aria-label="Enter fullscreen">
           <svg viewBox="0 0 24 24">
@@ -100,6 +122,59 @@
     <button id="reveal" title="Show controls (H)" aria-label="Show controls">
       <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
     </button>
+    <dialog id="shortcuts" aria-labelledby="shortcutsTitle">
+      <header>
+        <h1 id="shortcutsTitle">Keyboard shortcuts</h1>
+        <button id="closeKeys" title="Close (Esc)" aria-label="Close keyboard shortcuts" autofocus>
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <div class="keyGroups">
+        <section>
+          <h2>Cue &amp; take</h2>
+          <ul>
+            <li>Start or cancel preview <kbd>Q</kbd></li>
+            <li>Preview scene <kbd>Shift + 1–6</kbd></li>
+            <li>Take now <kbd>Space</kbd></li>
+            <li>Take next beat <kbd>Enter</kbd></li>
+            <li>Take next bar <kbd>Shift + Enter</kbd></li>
+            <li>Cancel cue <kbd>Esc</kbd></li>
+          </ul>
+        </section>
+        <section>
+          <h2>Scenes &amp; output</h2>
+          <ul>
+            <li>Select scene <kbd>1–6</kbd></li>
+            <li>Previous / next scene <kbd>← / →</kbd></li>
+            <li>Next / previous palette <kbd>C / Shift + C</kbd></li>
+            <li>Blackout / restore <kbd>B</kbd></li>
+            <li>Open output <kbd>P</kbd></li>
+            <li>Fullscreen <kbd>F</kbd></li>
+          </ul>
+        </section>
+        <section>
+          <h2>Tempo</h2>
+          <ul>
+            <li>Tap tempo <kbd>T</kbd></li>
+            <li>Sync downbeat <kbd>S</kbd></li>
+            <li>Auto sync <kbd>A</kbd></li>
+            <li>Adjust BPM by 1 <kbd>↓ / ↑</kbd></li>
+            <li>Adjust BPM by 5 <kbd>Shift + ↓ / ↑</kbd></li>
+          </ul>
+        </section>
+        <section>
+          <h2>Audio &amp; controls</h2>
+          <ul>
+            <li>Microphone <kbd>M</kbd></li>
+            <li>Sensitivity <kbd>[ / ]</kbd></li>
+            <li>Reaction <kbd>− / +</kbd></li>
+            <li>Flash accents <kbd>L</kbd></li>
+            <li>Hide controls / this guide <kbd>H / ?</kbd></li>
+          </ul>
+        </section>
+      </div>
+      <p>In Cue, scene and palette changes stay on your laptop. Tempo, audio and flash controls stay live.</p>
+    </dialog>
     <noscript>Enable JavaScript to run this visualizer.</noscript>
   </main>
   <script type="module" src="/src/main.ts"></script>

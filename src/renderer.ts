@@ -92,6 +92,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.uniform2f(uniforms.viewport, w, h)
     },
+    blackout() {
+      gl.clearColor(0, 0, 0, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.clearColor(9 / 255, 9 / 255, 8 / 255, 1)
+    },
     draw(mesh: Geometry, ink: Float32Array) {
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.uniform3fv(uniforms.primary, ink, 0, 3)

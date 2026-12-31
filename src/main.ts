@@ -4,7 +4,8 @@ import { createRenderer } from './renderer.ts'
 import { BeatClock, FlashGate, TapTempo } from './timing.ts'
 import { BeatTracker } from './tracker.ts'
 import { Projector } from './projector.ts'
-import { Palette, palettes } from './palettes.ts'
+import { palettes } from './palettes.ts'
+import { CueDeck, type Look, type Boundary } from './cues.ts'
 
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T
 const canvas = byId<HTMLCanvasElement>('stage')
@@ -23,13 +24,15 @@ const mesh = new Geometry()
 const tracker = new BeatTracker()
 const auto = byId('auto')
 const output = byId('output')
-const palette = new Palette()
 const picker = byId('palette')
 const choices = byId<HTMLElement>('palettes')
+const cueBar = byId<HTMLElement>('cueBar')
+const help = byId<HTMLDialogElement>('shortcuts')
+const deck = new CueDeck(scenes.find(button => button.getAttribute('aria-pressed') === 'true')!.dataset.scene as Scene)
+const monitor = document.createElement('canvas')
+let miniRenderer: ReturnType<typeof createRenderer> | undefined
+let monitorSpace = 0
 
-let scene = document.querySelector<HTMLButtonElement>('[data-scene][aria-pressed="true"]')!.dataset.scene as Scene
-let start = 0
-let spin = 0
 let previousBeat = -1
 let noticeTimer = 0
 let idleTimer = 0
@@ -44,15 +47,12 @@ function notify(message: string, persistent = false) {
   if (!persistent) noticeTimer = window.setTimeout(() => { notice.hidden = true }, 4300)
 }
 
-function choose(button: HTMLButtonElement) {
-  if (scene === button.dataset.scene) return
-  scene = button.dataset.scene as Scene
-  scenes.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
-  canvas.setAttribute('aria-label', 'Animated ' + button.getAttribute('aria-label'))
-  start = clock.motion(performance.now())
-  spin = 0
+function choose(button: HTMLButtonElement, preview = false) {
+  if (preview) deck.begin()
+  deck.selectScene(button.dataset.scene as Scene, clock.motion(performance.now()))
+  reflectLooks()
 }
-scenes.forEach(button => button.onclick = () => choose(button))
+scenes.forEach(button => button.onclick = event => choose(button, event.shiftKey))
 
 function swatch(element: HTMLElement, colors: readonly number[]) {
   element.style.setProperty('--first', 'rgb(' + colors.slice(0, 3).join(' ') + ')')
@@ -60,7 +60,12 @@ function swatch(element: HTMLElement, colors: readonly number[]) {
 }
 
 function selectPalette(index: number) {
-  palette.select(index, performance.now())
+  deck.selectPalette(index, performance.now())
+  reflectLooks()
+}
+
+function showPalette() {
+  const palette = deck.selected.palette
   const { name, colors } = palettes[palette.index]
   swatch(picker, colors)
   picker.title = 'Palette · ' + name + ' (C to cycle)'
@@ -72,7 +77,7 @@ function selectPalette(index: number) {
 function openPicker(open: boolean, returnFocus = false) {
   choices.hidden = !open
   picker.setAttribute('aria-expanded', String(open))
-  if (open) paletteButtons[palette.index].focus({ preventScroll: true })
+  if (open) paletteButtons[deck.selected.palette.index].focus({ preventScroll: true })
   else if (returnFocus) picker.focus({ preventScroll: true })
 }
 
@@ -90,7 +95,7 @@ const paletteButtons = palettes.map(({ name, colors }, index) => {
   choices.append(button)
   return button
 })
-selectPalette(0)
+showPalette()
 picker.onclick = () => openPicker(choices.hidden)
 function dismissPicker(event: Event) {
   if (choices.hidden || !(event.target instanceof Node)) return
@@ -142,7 +147,7 @@ for (const input of [sens, reaction]) {
   paintSlider(input)
 }
 
-function cue(tap: boolean) {
+function syncBeat(tap: boolean) {
   const now = performance.now()
   if (tap) {
     if (autoSync) setAuto(false)
@@ -150,6 +155,7 @@ function cue(tap: boolean) {
     if (estimate) changeBpm(estimate, now)
   }
   clock.sync(now)
+  if (deck.advance(0, true)) reflectLooks()
   previousBeat = -1
   const key = byId(tap ? 'tap' : 'sync')
   key.classList.add('pressed')
@@ -158,9 +164,9 @@ function cue(tap: boolean) {
 // Trigger on contact, not release. Keyboard and assistive clicks have detail 0.
 for (const id of ['tap', 'sync']) {
   byId(id).onpointerdown = event => {
-    if (event.button === 0 && event.isPrimary) cue(id === 'tap')
+    if (event.button === 0 && event.isPrimary) syncBeat(id === 'tap')
   }
-  byId(id).onclick = event => { if (!event.detail) cue(id === 'tap') }
+  byId(id).onclick = event => { if (!event.detail) syncBeat(id === 'tap') }
 }
 
 const mic = new Microphone((state, message) => {
@@ -209,6 +215,7 @@ function trackBeat(now: number, onset: boolean) {
   lastMatch = now
   if (first) {
     previousBeat = -1
+    if (deck.advance(0, true)) reflectLooks()
     showAuto()
   }
   if (previous !== clock.bpm && document.activeElement !== bpm) showBpm()
@@ -216,6 +223,90 @@ function trackBeat(now: number, onset: boolean) {
 byId('flash').onclick = () => {
   gate.enabled = !gate.enabled
   byId('flash').setAttribute('aria-checked', String(gate.enabled))
+}
+
+function sceneName(look: Look) {
+  return scenes.find(button => button.dataset.scene === look.scene)!.getAttribute('aria-label')!
+}
+
+function describe(look: Look) {
+  return sceneName(look) + ' · ' + palettes[look.palette.index].name
+}
+
+// With a projector the laptop previews full-size, with a small live monitor.
+// On a single screen the main canvas stays live and the small monitor previews.
+function reflectLooks() {
+  const projecting = projector.active
+  const { preview, selected, live } = deck
+  canvas.setAttribute('aria-label', 'Animated ' + sceneName(projecting ? selected : live))
+  scenes.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.scene === selected.scene)))
+  showPalette()
+  byId('blackout').hidden = !projector.blackedOut
+  byId('cue').setAttribute('aria-pressed', String(!!preview))
+  byId('cue').title = preview ? 'Cancel cue (Q)' : 'Preview a scene and palette (Q)'
+  cueBar.hidden = !preview
+  if (!preview) return
+  byId('liveName').textContent = describe(live)
+  byId('cueName').textContent = describe(preview)
+  byId('beat').setAttribute('aria-pressed', String(deck.queued === 'beat'))
+  byId('bar').setAttribute('aria-pressed', String(deck.queued === 'bar'))
+  const label = projecting ? 'Live' : 'Cue'
+  byId('monitorLabel').textContent = label
+  monitor.setAttribute('aria-label', label + ' monitor')
+  if (!miniRenderer && !monitor.isConnected) {
+    try {
+      cueBar.querySelector('.monitor')!.prepend(monitor)
+      miniRenderer = createRenderer(monitor)
+      miniRenderer.resize(224, 126, 1)
+    } catch {
+      notify('Small preview unavailable. The cue names and controls still work.')
+    }
+  }
+}
+
+new ResizeObserver(() => {
+  monitorSpace = cueBar.hidden ? 0 : cueBar.offsetTop + cueBar.offsetHeight
+}).observe(cueBar)
+monitor.addEventListener('webglcontextlost', event => {
+  event.preventDefault()
+  miniRenderer = undefined
+})
+monitor.addEventListener('webglcontextrestored', () => {
+  monitor.remove()
+  reflectLooks()
+})
+
+function toggleCue() {
+  if (deck.preview) deck.cancel()
+  else deck.begin()
+  reflectLooks()
+}
+function take(boundary?: Boundary) {
+  if (!deck.preview) return
+  if (boundary) deck.queue(boundary, clock.beats(performance.now()))
+  else deck.take()
+  reflectLooks()
+}
+byId('cue').onclick = byId('cancel').onclick = toggleCue
+byId('take').onclick = () => take()
+byId('beat').onclick = () => take('beat')
+byId('bar').onclick = () => take('bar')
+byId('blackout').onclick = () => {
+  projector.blackedOut = !projector.blackedOut
+  byId('blackout').hidden = !projector.blackedOut
+}
+
+function toggleHelp() {
+  openPicker(false)
+  if (help.open) help.close()
+  else help.showModal()
+}
+byId('keys').onclick = byId('closeKeys').onclick = toggleHelp
+help.onclick = event => {
+  if (event.target !== help) return
+  const rect = help.getBoundingClientRect()
+  if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) help.close()
 }
 
 async function fullscreen() {
@@ -255,17 +346,78 @@ function togglePanel() {
 byId('hide').onclick = byId('reveal').onclick = togglePanel
 canvas.onclick = () => { if (hidden) togglePanel() }
 document.addEventListener('pointermove', wake, { passive: true })
+function nudge(input: HTMLInputElement, step: number) {
+  input.valueAsNumber += step
+  input.dispatchEvent(new Event('input'))
+}
+
+let tabNavigation = false
+document.addEventListener('pointerdown', () => { tabNavigation = false })
 document.addEventListener('keydown', event => {
-  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target === bpm) return
-  switch (event.key.toLowerCase()) {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+      event.target === bpm || event.defaultPrevented) return
+  const key = event.key.toLowerCase()
+  if (key === 'tab') {
+    tabNavigation = true
+    return
+  }
+  if (key === '?' || key === '/') {
+    event.preventDefault()
+    if (!event.repeat) toggleHelp()
+    return
+  }
+  if (help.open) return
+  if (key === 'enter' || key === ' ') {
+    // Let Enter select a palette and keep Tab navigation usable.
+    if (!choices.hidden || !deck.preview || event.repeat ||
+        (tabNavigation && event.target instanceof HTMLButtonElement)) {
+      if (event.repeat) event.preventDefault()
+      return
+    }
+    event.preventDefault()
+    take(key === ' ' ? undefined : event.shiftKey ? 'bar' : 'beat')
+    return
+  }
+  if (key !== 'shift') tabNavigation = false
+  if (key.startsWith('arrow') && (event.target instanceof HTMLInputElement || !choices.hidden)) return
+  if (event.repeat && !['arrowup', 'arrowdown', '[', ']', '=', '+', '-'].includes(key)) return
+  // On most keyboards Shift changes the printed symbol on the number row.
+  const digit = /^(Digit|Numpad)[1-6]$/.test(event.code) ? event.code.slice(-1) : key
+  if (/^[1-6]$/.test(digit)) {
+    event.preventDefault()
+    if (!choices.hidden) openPicker(false, true)
+    choose(scenes[Number(digit) - 1], event.shiftKey)
+    return
+  }
+  switch (key) {
     case 'escape':
       if (!choices.hidden) {
         event.preventDefault()
         openPicker(false, true)
+      } else if (deck.preview) {
+        event.preventDefault()
+        toggleCue()
       }
+      return
+    case 'q':
+      openPicker(false)
+      toggleCue()
       break
+    case 'arrowleft': case 'arrowright': {
+      const current = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
+      const step = key === 'arrowleft' ? -1 : 1
+      choose(scenes[(current + step + scenes.length) % scenes.length])
+      break
+    }
+    case 'arrowup': case 'arrowdown':
+      changeBpm(clock.bpm + (key === 'arrowup' ? 1 : -1) * (event.shiftKey ? 5 : 1), performance.now())
+      break
+    case '[': case ']': nudge(sens, key === '[' ? -5 : 5); break
+    case '-': case '+': case '=': nudge(reaction, key === '-' ? -5 : 5); break
+    case 'l': byId('flash').click(); break
+    case 'b': byId('blackout').click(); break
     case 'c':
-      selectPalette(palette.index + (event.shiftKey ? -1 : 1))
+      selectPalette(deck.selected.palette.index + (event.shiftKey ? -1 : 1))
       if (!choices.hidden) openPicker(false, true)
       break
     case 'h': togglePanel(); break
@@ -273,19 +425,18 @@ document.addEventListener('keydown', event => {
     case 'm': void mic.toggle(); break
     case 'a': setAuto(!autoSync); break
     case 'p': projector.open(); break
-    case 't': cue(true); break
-    case 's': cue(false); break
-    case '1': case '2': case '3': case '4': case '5': case '6':
-      if (!choices.hidden) openPicker(false, true)
-      choose(scenes[Number(event.key) - 1])
-      break
+    case 't': syncBeat(true); break
+    case 's': syncBeat(false); break
+    default: return
   }
+  event.preventDefault()
 })
 
 let renderer: ReturnType<typeof createRenderer> | undefined
 let width = 0
 let height = 0
 let inset = 0
+let topInset = 0
 let panelSpace = 0
 let lastTime = 0
 let animationFrame = 0
@@ -295,6 +446,7 @@ let frames = 0
 let driver: Window = window
 
 const projector = new Projector(() => {
+  reflectLooks()
   output.setAttribute('aria-pressed', String(projector.active))
   output.title = projector.active ? 'Focus visuals-only window (P)' : 'Open visuals-only window (P)'
   if (driver === projector.driver) return
@@ -331,9 +483,12 @@ function render() {
 
   // Keep the stage centered as controls slide out. No layout reads per frame.
   inset += ((hidden ? 0 : panelSpace) - inset) * (1 - Math.exp(-dt * 16))
+  const top = hidden || !deck.preview ? 0 : monitorSpace
+  topInset += (top - topInset) * (1 - Math.exp(-dt * 16))
   const signal = mic.sample(now, dt, sens.valueAsNumber * 0.01)
   if (autoSync && mic.state === 'live') trackBeat(now, signal.kick)
   const beat = clock.beats(now)
+  if (deck.advance(beat)) reflectLooks()
   const count = Math.floor(beat)
   const down = count > previousBeat
   if (down) {
@@ -343,16 +498,32 @@ function render() {
 
   const amount = reaction.valueAsNumber * 0.01
   const mid = signal.mids * amount
-  spin += mid * dt * 0.65
+  const turn = mid * dt * 0.65
   const flash = gate.sample(now, down || (signal.kick && amount > 0))
-  const motion = clock.motion(now) - start
+  const motion = clock.motion(now)
   const bass = signal.bass * amount
   const kick = signal.pulse * amount
-  palette.update(now, signal.highs * amount, flash)
-  projector.draw(scene, motion, beat, spin, bass, mid, kick, palette.ink)
+  const { live, preview } = deck
+  live.update(now, turn, signal.highs * amount, flash)
+  preview?.update(now, turn, signal.highs * amount, flash)
+  projector.draw(live.scene, motion - live.start, beat, live.spin, bass, mid, kick, live.palette.ink)
   if (!renderer || document.hidden) return
-  mesh.compose(scene, width, Math.max(1, height - inset), motion, beat, spin, bass, mid, kick)
-  renderer.draw(mesh, palette.ink)
+  const projecting = projector.active
+  const stage = projecting && preview ? preview : live
+  if (!projecting && projector.blackedOut) renderer.blackout()
+  else {
+    mesh.compose(stage.scene, width, Math.max(1, height - inset - topInset), motion - stage.start, beat,
+      stage.spin, bass, mid, kick)
+    if (topInset > 0.1) {
+      for (let i = 1; i < mesh.count * 4; i += 4) mesh.placement[i] += topInset
+    }
+    renderer.draw(mesh, stage.palette.ink)
+  }
+  if (preview && miniRenderer && !hidden) {
+    const mini = projecting ? live : preview
+    mesh.compose(mini.scene, 224, 126, motion - mini.start, beat, mini.spin, bass, mid, kick)
+    miniRenderer.draw(mesh, mini.palette.ink)
+  }
 
   // Sustained slow frames (e.g. a software GPU driving a projector) reduce
   // backing resolution only. Timing and stroke widths are unaffected.

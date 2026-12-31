@@ -9,14 +9,23 @@ export const palettes = [
   { name: 'Mono',    colors: [157, 157, 157, 249, 249, 249] }
 ] as const
 
-// Update the inks once per frame so both WebGL contexts see exactly the
-// same fade, even if a new color is chosen during the previous transition.
+// Each look has its own fade. Copy every buffer when cueing mid-transition.
 export class Palette {
   index = 0
   readonly ink = new Float32Array(6)
   private base = new Float32Array(palettes[0].colors)
   private from = new Float32Array(6)
   private changedAt = -Infinity
+
+  copy() {
+    const palette = new Palette()
+    palette.index = this.index
+    palette.changedAt = this.changedAt
+    palette.base.set(this.base)
+    palette.from.set(this.from)
+    palette.ink.set(this.ink)
+    return palette
+  }
 
   select(index: number, now: number) {
     this.index = (index % palettes.length + palettes.length) % palettes.length

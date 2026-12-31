@@ -4,6 +4,7 @@ import { createRenderer } from './renderer.ts'
 // The popup inherits the controller's origin, including in the portable file.
 // Only a canvas is created in it. The controller owns the mic and the clock.
 export class Projector {
+  blackedOut = false
   private screen: Window | null = null
   private renderer?: ReturnType<typeof createRenderer>
   private mesh = new Geometry()
@@ -116,6 +117,7 @@ export class Projector {
   draw(scene: Scene, motion: number, beat: number, spin: number,
        bass: number, mids: number, kick: number, ink: Float32Array) {
     if (!this.renderer || this.driver === window) return
+    if (this.blackedOut) return this.renderer.blackout()
     this.mesh.compose(scene, this.width, this.height, motion, beat, spin, bass, mids, kick)
     this.renderer.draw(this.mesh, ink)
   }
