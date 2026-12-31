@@ -1,5 +1,6 @@
 import { Geometry, type Scene } from './geometry.ts'
-import { Microphone } from './microphone.ts'
+import { AudioInput, inputNames } from './audio-input.ts'
+import { sourceMenu } from './source-menu.ts'
 import { createRenderer } from './renderer.ts'
 import { BeatClock, FlashGate, TapTempo } from './timing.ts'
 import { BeatTracker } from './tracker.ts'
@@ -169,24 +170,28 @@ for (const id of ['tap', 'sync']) {
   byId(id).onclick = event => { if (!event.detail) syncBeat(id === 'tap') }
 }
 
-const mic = new Microphone((state, message) => {
-  const button = byId('mic')
-  button.setAttribute('aria-pressed', String(state === 'live'))
-  button.setAttribute('aria-busy', String(state === 'pending'))
-  button.title = state === 'off' ? 'Enable microphone (M)' :
-    state === 'pending' ? 'Cancel microphone request (M)' : 'Disable microphone (M)'
-  if (state === 'off' && autoSync) setAuto(false)
+const audio = new AudioInput((event, message) => {
+  sources.update()
+  if (event === 'stopped' && autoSync) setAuto(false)
+  if (event === 'connected') {
+    lastMatch = -Infinity
+    tracker.reset()
+    if (renderer) notify('')
+  }
+  showAuto()
   if (message) notify(message)
 })
-byId('mic').onclick = () => void mic.toggle()
+const sources = sourceMenu(audio)
 
 function showAuto() {
   const locked = Number.isFinite(lastMatch)
+  const name = inputNames[audio.selected.kind]
+  auto.setAttribute('aria-label', 'Auto sync from ' + name)
   auto.setAttribute('aria-pressed', String(autoSync))
   auto.dataset.locked = String(locked)
   auto.querySelector('span')!.textContent = !autoSync ? 'Auto' : locked ? 'Locked' : 'Listening'
-  auto.title = !autoSync ? 'Auto sync from microphone (A)' : locked ?
-    'Following microphone tempo. Click for manual tempo (A)' :
+  auto.title = !autoSync ? 'Auto sync from ' + name + ' (A)' : locked ?
+    'Following ' + name + '. Click for manual tempo (A)' :
     'Waiting for a regular kick pattern. Click for manual tempo (A)'
 }
 
@@ -195,9 +200,10 @@ function setAuto(enabled: boolean) {
   lastMatch = -Infinity
   tracker.reset()
   showAuto()
-  if (enabled && mic.state === 'off') void mic.toggle()
-  else if (!enabled && mic.state === 'pending') mic.stop()
+  if (enabled && !audio.live && !audio.pending) void audio.toggle()
+  else if (!enabled && audio.pending && !audio.live) audio.stop()
 }
+showAuto()
 auto.onclick = () => setAuto(!autoSync)
 
 function trackBeat(now: number, onset: boolean) {
@@ -211,7 +217,7 @@ function trackBeat(now: number, onset: boolean) {
   if (!estimate) return
   const first = !Number.isFinite(lastMatch)
   const previous = clock.bpm
-  clock.follow(estimate.bpm, estimate.beatTime - mic.analysisDelay, now, first)
+  clock.follow(estimate.bpm, estimate.beatTime - audio.analysisDelay, now, first)
   lastMatch = now
   if (first) {
     previousBeat = -1
@@ -298,6 +304,7 @@ byId('blackout').onclick = () => {
 
 function toggleHelp() {
   openPicker(false)
+  sources.close()
   if (help.open) help.close()
   else help.showModal()
 }
@@ -336,6 +343,7 @@ function wake() {
 }
 function togglePanel() {
   openPicker(false)
+  sources.close()
   hidden = !hidden
   panel.inert = hidden
   document.body.classList.toggle('clean', hidden)
@@ -368,8 +376,8 @@ document.addEventListener('keydown', event => {
   }
   if (help.open) return
   if (key === 'enter' || key === ' ') {
-    // Let Enter select a palette and keep Tab navigation usable.
-    if (!choices.hidden || !deck.preview || event.repeat ||
+    // Let Enter select menu items and keep Tab navigation usable.
+    if (!choices.hidden || sources.open || !deck.preview || event.repeat ||
         (tabNavigation && event.target instanceof HTMLButtonElement)) {
       if (event.repeat) event.preventDefault()
       return
@@ -379,7 +387,14 @@ document.addEventListener('keydown', event => {
     return
   }
   if (key !== 'shift') tabNavigation = false
-  if (key.startsWith('arrow') && (event.target instanceof HTMLInputElement || !choices.hidden)) return
+  if (key.startsWith('arrow') && (event.target instanceof HTMLInputElement || !choices.hidden || sources.open)) return
+  if (sources.open && key !== 'shift') {
+    sources.close(true)
+    if (key === 'escape') {
+      event.preventDefault()
+      return
+    }
+  }
   if (event.repeat && !['arrowup', 'arrowdown', '[', ']', '=', '+', '-'].includes(key)) return
   // On most keyboards Shift changes the printed symbol on the number row.
   const digit = /^(Digit|Numpad)[1-6]$/.test(event.code) ? event.code.slice(-1) : key
@@ -422,7 +437,7 @@ document.addEventListener('keydown', event => {
       break
     case 'h': togglePanel(); break
     case 'f': void fullscreen(); break
-    case 'm': void mic.toggle(); break
+    case 'm': void audio.toggle(); break
     case 'a': setAuto(!autoSync); break
     case 'p': projector.open(); break
     case 't': syncBeat(true); break
@@ -456,7 +471,8 @@ const projector = new Projector(() => {
 }, notify)
 output.onclick = () => projector.open()
 window.addEventListener('pagehide', () => {
-  mic.stop()
+  sources.close()
+  audio.stop()
   projector.close()
 })
 
@@ -485,8 +501,8 @@ function render() {
   inset += ((hidden ? 0 : panelSpace) - inset) * (1 - Math.exp(-dt * 16))
   const top = hidden || !deck.preview ? 0 : monitorSpace
   topInset += (top - topInset) * (1 - Math.exp(-dt * 16))
-  const signal = mic.sample(now, dt, sens.valueAsNumber * 0.01)
-  if (autoSync && mic.state === 'live') trackBeat(now, signal.kick)
+  const signal = audio.sample(now, dt, sens.valueAsNumber * 0.01)
+  if (autoSync && audio.live) trackBeat(now, signal.kick)
   const beat = clock.beats(now)
   if (deck.advance(beat)) reflectLooks()
   const count = Math.floor(beat)

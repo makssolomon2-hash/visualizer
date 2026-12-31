@@ -2,7 +2,7 @@ import { Geometry, type Scene } from './geometry.ts'
 import { createRenderer } from './renderer.ts'
 
 // The popup inherits the controller's origin, including in the portable file.
-// Only a canvas is created in it. The controller owns the mic and the clock.
+// Only a canvas is created in it. The controller owns the audio input and clock.
 export class Projector {
   blackedOut = false
   private screen: Window | null = null

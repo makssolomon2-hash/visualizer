@@ -1,24 +1,40 @@
 # Triad
 
-Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the Hexagon Tunnel scene and the Apricot palette. Both microphone capture and flash accents start off.
+Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the Hexagon Tunnel scene and the Apricot palette. Audio capture and flash accents start off.
 
 ## Run locally
 
-Use Node.js 24 and npm. From this folder, run `npm ci` and then `npm run dev`. Open the loopback address that Vite prints. The browser needs WebGL2. Use a localhost address or HTTPS for microphone access.
+Use Node.js 24 and npm. From this folder, run `npm ci` and then `npm run dev`. Open the loopback address that Vite prints. The browser needs WebGL2. Use a localhost address or HTTPS for audio access.
 
-- `npm test` checks cue isolation, scheduled changes, timing, audio analysis, geometry and palette transitions.
+- `npm test` checks source switching, audio analysis, cue isolation, scheduled changes, timing, geometry and palette transitions.
 - `npm run build` type-checks and builds the production app in `dist/`.
 - `npm run preview` serves the production build locally.
-- `npm run portable` also creates `dist/Triad.html`, a self-contained copy you can open directly in a browser. If a browser blocks microphone access from local files, use the local server.
+- `npm run portable` also creates `dist/Triad.html`, a self-contained copy you can open directly in a browser. If the browser blocks audio capture from local files, use the local server.
+
+## Choose an audio source
+
+Click **Mic ⌃** beside the input icon in the bottom panel. Choosing a source starts it immediately. Press **M** or click the icon to stop or restart the selected input.
+
+| Source | How to connect |
+| --- | --- |
+| Microphone | Allow microphone access. Triad uses your browser's default recording input. |
+| System audio | In Chrome or Edge on Windows, choose **Entire screen** and turn on **Share system audio**. For just one browser tab, select the tab playing the music and enable tab audio. Click **Share**. |
+| Mixer | Connect a USB mixer or feed the mixer's REC OUT to an interface's line inputs. Choose **Mixer**, allow browser access to audio inputs and select the device carrying the master mix. |
+
+System audio requires a fresh browser sharing prompt each time. If the picker offers no audio switch, try a tab or the entire screen. Triad disables the video track and analyzes only the audio. Press **M** or use the browser's **Stop sharing** control to end sharing.
+
+For a DJ setup, route the master or recording mix to the mixer's USB recording channels. The browser must see a Windows recording input. An ASIO-only output won't appear in the list. The browser calls permission for all recording inputs “microphone”. If it hides device names, Triad briefly opens the default input to reveal them, then releases it. Select the mixer by name. Reopen **Mixer** to refresh the list after connecting hardware.
+
+The current source keeps driving the visuals while you pick a replacement. If you cancel or the new input fails, the previous input stays active. Audio stays local to the browser. Triad never records, uploads or plays it back.
 
 ## Play on a second screen
 
 1. Connect the audience display and set your computer to **Extend**. On Windows, press **Win + P** and choose **Extend**. Mirroring duplicates the controls too.
 2. Keep the original Triad window on your laptop. Click **Output** (the monitor icon) or press **P**. If the browser blocks the window, allow pop-ups for Triad.
 3. Drag the new window to the audience display. Double-click the animation there or press **F** in that window to enter fullscreen.
-4. Return to the laptop to operate the set. The output draws only the visual, with no control panel, cursor or notifications. Both windows share one microphone and clock.
+4. Return to the laptop to operate the set. The output draws only the visual, with no control panel, cursor or notifications. Both windows share one audio input and clock.
 
-Press **P** again on the controller to focus the existing output. Close the output window to end projection without stopping the controller. Keep the controller page open while playing. Closing or reloading it ends the output and releases the microphone.
+Press **P** again on the controller to focus the existing output. Close the output window to end projection without stopping the controller. Keep the controller page open while playing. Closing or reloading it ends the output and releases the audio input.
 
 ## Cue a change from the laptop
 
@@ -29,19 +45,19 @@ Keep the controller window focused. Press **?** or click the keyboard icon to se
 3. Use **Space** to send the preview live immediately, **Enter** to wait for the next beat, or **Shift + Enter** to wait for the next four-beat bar. The highlighted control shows the selected timing.
 4. Press **Esc** to discard the preview and any pending change. Choosing a different scene or palette also clears a scheduled change so you can check your edit before sending it live.
 
-With Output connected, the laptop previews the cue full-size and the small monitor shows the live scene. Without Output, the main canvas stays live and the small monitor previews the cue. Taking a cue preserves its animation and palette fade. The microphone, BPM, audio settings and flash switch affect both views.
+With Output connected, the laptop previews the cue full-size and the small monitor shows the live scene. Without Output, the main canvas stays live and the small monitor previews the cue. Taking a cue preserves its animation and palette fade. The audio source, BPM, audio settings and flash switch affect both views.
 
 Scheduled changes follow BPM edits. A manual downbeat sync or a new Auto Sync lock counts as a downbeat, including for a queued bar. For a precise bar change, use **S** on beat one before scheduling.
 
 Press **B** for blackout. With a projector open, only the audience output goes black. The laptop continues to animate and the clock keeps running. On a single screen, blackout clears the main canvas. Press **B** again to restore the current live scene.
 
-## Follow the microphone
+## Follow the beat
 
-Click **Auto** or press **A** to enable the microphone and follow the beat. Allow microphone access if prompted. **Listening** means Triad is waiting for a regular bass pulse. After at least four clear kicks, **Locked** means it is matching both tempo and beat timing. Use **Sync** on the first beat of a bar to align the four dots with the track.
+Click **Auto** or press **A** to follow the selected input. **Listening** means Triad is waiting for a regular bass pulse. After at least four clear kicks, **Locked** means it is matching both tempo and beat timing. Switching inputs keeps the last tempo while Auto listens for a new pattern. Use **Sync** on the first beat of a bar to align the four dots with the track.
 
 If the kick drops out, the clock keeps the last tempo. The button returns to **Listening** after three seconds without a match. Triad follows the beat again when a clear pattern returns. Adjust Sensitivity if the kicks are faint. Syncopated or irregular bass can produce a half-time or double-time reading.
 
-Press **A** again, tap a tempo, or edit the BPM to take manual control. The microphone stays active for audio reactions. Press **M** to stop capture and Auto together. Setting Reaction to zero preserves Auto tempo tracking.
+Press **A** again, tap a tempo, or edit the BPM to take manual control. The input stays active for audio reactions. Press **M** to stop capture and Auto together. Setting Reaction to zero preserves Auto tempo tracking.
 
 ## Scenes and colors
 
@@ -74,7 +90,7 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | S | Sync the downbeat to this instant without resetting the rotation. |
 | ↓ / ↑ | Lower or raise BPM by one. Hold Shift for five. |
 | A | Toggle automatic tempo and beat tracking. |
-| M | Toggle the microphone. The button turns orange during capture. |
+| M | Toggle the selected audio source. The icon lights up during capture. |
 | [ / ] | Decrease or increase sensitivity by five percentage points. |
 | − / + | Decrease or increase audio reaction by five percentage points. |
 | L | Toggle rate-limited flash accents. |
@@ -97,4 +113,5 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
 - `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.
-- `src/microphone.ts` and `src/spectrum.ts` handle capture, band envelopes and kick detection. Microphone audio stays in the browser. The app does not record, transmit or play back the input. Hiding controls leaves capture active. Press M to release the microphone.
+- `src/source-menu.ts` and `src/audio-input.ts` select and capture a microphone, shared audio or a specific mixer input. Hiding controls leaves capture active.
+- `src/spectrum.ts` measures band envelopes and detects kicks for every source.
