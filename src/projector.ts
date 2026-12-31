@@ -114,9 +114,9 @@ export class Projector {
   }
 
   draw(scene: Scene, motion: number, beat: number, spin: number,
-       bass: number, mids: number, kick: number, highs: number, flash: number) {
+       bass: number, mids: number, kick: number, ink: Float32Array) {
     if (!this.renderer || this.driver === window) return
     this.mesh.compose(scene, this.width, this.height, motion, beat, spin, bass, mids, kick)
-    this.renderer.draw(this.mesh, highs, flash)
+    this.renderer.draw(this.mesh, ink)
   }
 }

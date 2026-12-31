@@ -4,6 +4,7 @@ import { createRenderer } from './renderer.ts'
 import { BeatClock, FlashGate, TapTempo } from './timing.ts'
 import { BeatTracker } from './tracker.ts'
 import { Projector } from './projector.ts'
+import { Palette, palettes } from './palettes.ts'
 
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T
 const canvas = byId<HTMLCanvasElement>('stage')
@@ -22,6 +23,9 @@ const mesh = new Geometry()
 const tracker = new BeatTracker()
 const auto = byId('auto')
 const output = byId('output')
+const palette = new Palette()
+const picker = byId('palette')
+const choices = byId<HTMLElement>('palettes')
 
 let scene: Scene = 'triangles'
 let start = 0
@@ -49,6 +53,58 @@ function choose(button: HTMLButtonElement) {
   spin = 0
 }
 scenes.forEach(button => button.onclick = () => choose(button))
+
+function swatch(element: HTMLElement, colors: readonly number[]) {
+  element.style.setProperty('--first', 'rgb(' + colors.slice(0, 3).join(' ') + ')')
+  element.style.setProperty('--second', 'rgb(' + colors.slice(3).join(' ') + ')')
+}
+
+function selectPalette(index: number) {
+  palette.select(index, performance.now())
+  const { name, colors } = palettes[palette.index]
+  swatch(picker, colors)
+  picker.title = 'Palette · ' + name + ' (C to cycle)'
+  picker.setAttribute('aria-label', 'Color palette, ' + name)
+  document.documentElement.style.setProperty('--accent', 'rgb(' + colors.slice(0, 3).join(' ') + ')')
+  paletteButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === palette.index)))
+}
+
+function openPicker(open: boolean, returnFocus = false) {
+  choices.hidden = !open
+  picker.setAttribute('aria-expanded', String(open))
+  if (open) paletteButtons[palette.index].focus({ preventScroll: true })
+  else if (returnFocus) picker.focus({ preventScroll: true })
+}
+
+const paletteButtons = palettes.map(({ name, colors }, index) => {
+  const button = document.createElement('button')
+  button.dataset.palette = name.toLowerCase()
+  const chip = document.createElement('span')
+  chip.className = 'swatch'
+  swatch(chip, colors)
+  button.append(chip, name)
+  button.onclick = () => {
+    selectPalette(index)
+    openPicker(false, true)
+  }
+  choices.append(button)
+  return button
+})
+selectPalette(0)
+picker.onclick = () => openPicker(choices.hidden)
+function dismissPicker(event: Event) {
+  if (choices.hidden || !(event.target instanceof Node)) return
+  if (!choices.contains(event.target) && !picker.contains(event.target)) openPicker(false)
+}
+document.addEventListener('pointerdown', dismissPicker)
+document.addEventListener('focusin', dismissPicker)
+choices.onkeydown = event => {
+  const direction = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -2, ArrowDown: 2 }[event.key]
+  if (direction === undefined) return
+  event.preventDefault()
+  const i = paletteButtons.indexOf(event.target as HTMLButtonElement)
+  paletteButtons[(i + direction + palettes.length) % palettes.length].focus()
+}
 
 function paintSlider(input: HTMLInputElement) {
   const ratio = (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min))
@@ -188,6 +244,7 @@ function wake() {
   idleTimer = window.setTimeout(() => document.body.classList.add('idle'), 1400)
 }
 function togglePanel() {
+  openPicker(false)
   hidden = !hidden
   panel.inert = hidden
   document.body.classList.toggle('clean', hidden)
@@ -201,6 +258,16 @@ document.addEventListener('pointermove', wake, { passive: true })
 document.addEventListener('keydown', event => {
   if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target === bpm) return
   switch (event.key.toLowerCase()) {
+    case 'escape':
+      if (!choices.hidden) {
+        event.preventDefault()
+        openPicker(false, true)
+      }
+      break
+    case 'c':
+      selectPalette(palette.index + (event.shiftKey ? -1 : 1))
+      if (!choices.hidden) openPicker(false, true)
+      break
     case 'h': togglePanel(); break
     case 'f': void fullscreen(); break
     case 'm': void mic.toggle(); break
@@ -208,7 +275,10 @@ document.addEventListener('keydown', event => {
     case 'p': projector.open(); break
     case 't': cue(true); break
     case 's': cue(false); break
-    case '1': case '2': case '3': choose(scenes[Number(event.key) - 1]); break
+    case '1': case '2': case '3': case '4': case '5': case '6':
+      if (!choices.hidden) openPicker(false, true)
+      choose(scenes[Number(event.key) - 1])
+      break
   }
 })
 
@@ -278,11 +348,11 @@ function render() {
   const motion = clock.motion(now) - start
   const bass = signal.bass * amount
   const kick = signal.pulse * amount
-  const highs = signal.highs * amount
-  projector.draw(scene, motion, beat, spin, bass, mid, kick, highs, flash)
+  palette.update(now, signal.highs * amount, flash)
+  projector.draw(scene, motion, beat, spin, bass, mid, kick, palette.ink)
   if (!renderer || document.hidden) return
   mesh.compose(scene, width, Math.max(1, height - inset), motion, beat, spin, bass, mid, kick)
-  renderer.draw(mesh, highs, flash)
+  renderer.draw(mesh, palette.ink)
 
   // Sustained slow frames (e.g. a software GPU driving a projector) reduce
   // backing resolution only. Timing and stroke widths are unaffected.

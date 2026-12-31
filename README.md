@@ -1,6 +1,6 @@
 # Triad
 
-Three procedural WebGL2 visuals built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the triangle vortex active. Both microphone capture and flash accents start off.
+Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the triangle vortex and the Apricot palette. Both microphone capture and flash accents start off.
 
 ## Run locally
 
@@ -28,11 +28,27 @@ If the kick drops out, the clock keeps the last tempo. The button returns to **L
 
 Press **A** again, tap a tempo, or edit the BPM to take manual control. The microphone stays active for audio reactions. Press **M** to stop capture and Auto together. Setting Reaction to zero preserves Auto tempo tracking.
 
+## Scenes and colors
+
+Use the six scene buttons or press a number key. The current BPM, beat grid and Auto Sync settings carry over when you switch.
+
+| Key | Scene | Motion |
+| --- | --- | --- |
+| 1 | Triangle vortex | Five nested triangles turn and expand. |
+| 2 | Orbital rings | Open rings rotate in opposite directions around a pulsing core. |
+| 3 | Hexagon tunnel | Alternating hexagons expand out of the center. |
+| 4 | Bloom | Eight overlapping circles form a rotating flower that opens with the bass. |
+| 5 | Waves | Nine ribbons bend across the screen and swell on each beat. |
+| 6 | Iris | Sixteen curved blades spiral around a pulsing aperture. |
+
+Click the split-color circle next to the scene icons to choose **Apricot**, **Glacier**, **Orchid**, **Citrus**, **Ember** or **Mono**. Press **C** to cycle forward or **Shift + C** to cycle backward, even with controls hidden. The colors fade together over 280 ms on both screens. You can also use the arrow keys inside the picker, Enter to select or Escape to close it.
+
 ## Live controls
 
 | Key | Action |
 | --- | --- |
-| 1 / 2 / 3 | Triangle vortex, orbital rings, hexagon tunnel |
+| 1–6 | Select a scene. |
+| C / Shift + C | Next or previous palette. |
 | T | Tap tempo. Tap twice or more to set the BPM. |
 | S | Sync the downbeat to this instant without resetting the rotation. |
 | A | Toggle automatic tempo and beat tracking. |
@@ -45,11 +61,12 @@ Set the tempo from 60 to 220 using the slider or by typing in the number field. 
 
 Sensitivity adjusts the input level used by the analyzer. Reaction scales the amount of audio-driven motion and brightness. At zero, the selected tempo still animates the visuals. Bass expands the shapes, mids add spin and change the spacing or arc openings, and highs lift the brightness. A new low-frequency attack adds a short pulse.
 
-Flash adds a brief warm-white accent on beats or kicks. It only affects the geometry. Accents are separated by at least 650 ms. Turn Flash off to immediately stop the accent.
+Flash briefly brightens the selected colors on beats or kicks. It only affects the geometry. Accents are separated by at least 650 ms. Turn Flash off to immediately stop the accent.
 
 ## Implementation
 
 - `src/geometry.ts` defines the layers and their motion in beat units.
+- `src/palettes.ts` blends color pairs and applies audio brightness and flash accents once per frame for both displays.
 - `src/renderer.ts` generates paired vertices in a WebGL2 vertex shader. One instanced triangle strip draw renders a scene. The canvas adapts to sustained low frame rates.
 - `src/timing.ts` provides the tempo clock, tap estimator and flash rate limit.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.

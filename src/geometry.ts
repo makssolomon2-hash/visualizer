@@ -7,16 +7,18 @@ const strokes = [0.164, 0.174, 0.198, 0.239, 0.331]
 const rises = [0, 0.013, 0.021, 0.026, 0.029]
 const sine = (beats: number, period: number) => Math.sin(TAU * beats / period)
 
-export type Scene = 'triangles' | 'rings' | 'hexagons'
+export type Scene = 'triangles' | 'rings' | 'hexagons' | 'bloom' | 'waves' | 'iris'
 
 export class Geometry {
-  // Two vec4 uniforms per instance, shared by every shape.
+  // Two vec4 uniforms per instance. The last placement component is
+  // reserved for the angular width of a blade or a wave's band index.
   readonly shape = new Float32Array(FRAME_LIMIT * 4)
   readonly placement = new Float32Array(FRAME_LIMIT * 4)
   count = 0
   sides = 3
+  profile = 0
 
-  private frame(x: number, y: number, r: number, thickness: number, angle: number, white: number, sweep = TAU) {
+  private frame(x: number, y: number, r: number, thickness: number, angle: number, ink: number, sweep = TAU) {
     const j = this.count++ * 4
     this.shape[j] = r
     this.shape[j + 1] = r - thickness
@@ -24,12 +26,14 @@ export class Geometry {
     this.shape[j + 3] = sweep
     this.placement[j] = x
     this.placement[j + 1] = y
-    this.placement[j + 2] = white
+    this.placement[j + 2] = ink
+    this.placement[j + 3] = 0
   }
 
   compose(scene: Scene, width: number, height: number, motion: number, beat: number,
           spin: number, bass: number, mids: number, kick: number) {
     this.count = 0
+    this.profile = 0
     const x = width / 2
     const y = height / 2
     // Rounded attack, longer release, always driven by the selected BPM.
@@ -73,7 +77,7 @@ export class Geometry {
         thick, gap + turn * 2, 0, TAU - gap)
       const core = unit * (0.043 + 0.01 * throb + 0.022 * bass)
       this.frame(x, y, core, core, 0, 0)
-    } else {
+    } else if (scene === 'hexagons') {
       this.sides = 6
       // Exponential depth gives constant apparent speed. Index frames by
       // absolute depth so the color and angle survive every wraparound.
@@ -92,6 +96,57 @@ export class Geometry {
         const emerge = clamp(6 - depth)
         const angle = motion * TAU / 96 + spin + depth * twist
         this.frame(x, y, r, r * (0.18 + mids * 0.046) * emerge, angle, Math.abs(i % 2))
+      }
+    } else if (scene === 'bloom') {
+      // Two offset quartets of circles open and fold into a rosette.
+      this.sides = 256
+      const size = Math.min(width, height) * expansion / (1 + 0.046 * bass)
+      const phase = TAU * motion / 48 + spin
+      const opening = 0.236 + 0.029 * sine(motion, 12) + 0.024 * bass
+      for (let group = 0; group < 2; group++) {
+        const sign = group === 0 ? 1 : -1
+        const offset = opening + sign * 0.01 * sine(motion, 8)
+        const reach = 0.448 + sign * 0.01 * sine(motion, 6)
+        const turn = phase + group * TAU / 8 + sign * (0.1 + 0.1 * mids) * sine(motion, 16)
+        for (let i = 0; i < 4; i++) {
+          const angle = turn + i * TAU / 4
+          this.frame(x + size * offset * Math.cos(angle), y + size * offset * Math.sin(angle),
+            size * (reach - offset), size * (0.028 + 0.004 * throb + 0.005 * mids), 0, 1 - group)
+        }
+      }
+    } else if (scene === 'waves') {
+      // The shader spaces the strips along one moving centerline. Sharing
+      // the local spacing keeps a black gap between neighboring ribbons.
+      this.profile = 1
+      this.sides = 320
+      const cycles = clamp(width / height * 0.78, 0.85, 3.2) + 0.16 * sine(motion, 12) + 0.25 * mids
+      const phase = TAU * motion / 8 + spin
+      const amplitude = height * (0.144 + 0.02 * sine(motion, 8) + 0.03 * bass + 0.015 * throb)
+      const spread = height * 0.208 * expansion
+      for (let i = 0; i < 9; i++) {
+        const j = this.count++ * 4
+        this.shape[j] = amplitude
+        this.shape[j + 1] = spread
+        this.shape[j + 2] = phase
+        this.shape[j + 3] = TAU * cycles
+        this.placement[j] = 0.057 + 0.011 * mids
+        this.placement[j + 1] = y
+        this.placement[j + 2] = i % 2
+        this.placement[j + 3] = (i - 4) / 4
+      }
+    } else {
+      // Blades alternate in length around an aperture that responds to bass.
+      this.profile = 2
+      this.sides = 96
+      const size = Math.min(width, height) * expansion / (1 + 0.04 * bass)
+      const turn = motion * TAU / 48 + spin
+      const bend = 0.86 + 0.64 * sine(motion, 16) + 0.46 * mids
+      const aperture = size * (0.107 + 0.036 * sine(motion, 8) - 0.033 * bass)
+      const pitch = TAU / 16
+      for (let i = 0; i < 16; i++) {
+        const tip = size * (i % 2 ? 0.386 + 0.052 * sine(motion, 6) : 0.449)
+        this.frame(x, y, tip, tip - aperture, turn + i * pitch, i % 2, bend)
+        this.placement[i * 4 + 3] = pitch * (0.59 + 0.072 * throb + 0.10 * mids)
       }
     }
   }

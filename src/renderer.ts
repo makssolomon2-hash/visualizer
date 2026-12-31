@@ -4,10 +4,11 @@ const vertex = `#version 300 es
 precision highp float;
 uniform vec2 viewport;
 uniform float sides;
+uniform int profile;
 uniform vec4 shape[${FRAME_LIMIT}];
 uniform vec4 placement[${FRAME_LIMIT}];
-uniform vec3 orange;
-uniform vec3 ivory;
+uniform vec3 primary;
+uniform vec3 secondary;
 flat out vec3 ink;
 
 void main() {
@@ -16,11 +17,30 @@ void main() {
   // Each pair of vertices is one corner of a hollow polygon. Partial
   // revolutions of a finely subdivided polygon give open, flat-ended arcs.
   float t = float(gl_VertexID / 2) / sides;
-  float angle = s.z + s.w * t;
-  float radius = (gl_VertexID & 1) == 0 ? s.x : s.y;
-  vec2 point = p.xy + radius * vec2(cos(angle), sin(angle));
+  float edge = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
+  vec2 point;
+  if (profile == 1) {
+    // A mirrored pair of traveling waves modulates the shared band spacing.
+    float u = (t - 0.5) * s.w;
+    float phase = u - s.z;
+    float center = p.y + s.x * (sin(phase) + 0.18 * sin(2.0 * u + 0.75 * s.z));
+    float span = s.y * (1.0 + 0.36 * cos(u + s.z * 0.5));
+    point = vec2(t * viewport.x, center + (p.w + edge * p.x) * span);
+  } else {
+    float radius = edge < 0.0 ? s.x : s.y;
+    float angle = s.z + s.w * t;
+    if (profile == 2) {
+      // Sample all blades at the same physical radius so the short ones
+      // follow the long ones without intersecting as the aperture changes.
+      radius = mix(s.y, s.x, t);
+      float u = (radius - s.y) / (shape[0].x - s.y);
+      angle = s.z + s.w * (1.0 - u) * (1.0 - 0.32 * u)
+            + edge * p.w * (0.32 + 0.18 * u);
+    }
+    point = p.xy + radius * vec2(cos(angle), sin(angle));
+  }
   gl_Position = vec4((point / viewport * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
-  ink = mix(orange, ivory, p.z);
+  ink = mix(primary, secondary, p.z);
 }`
 
 const fragment = `#version 300 es
@@ -50,7 +70,7 @@ function program(gl: WebGL2RenderingContext) {
   const loc = (name: string) => gl.getUniformLocation(result, name)
   return {
     viewport: loc('viewport'), sides: loc('sides'), shape: loc('shape[0]'),
-    placement: loc('placement[0]'), orange: loc('orange'), ivory: loc('ivory')
+    placement: loc('placement[0]'), primary: loc('primary'), secondary: loc('secondary'), profile: loc('profile')
   }
 }
 
@@ -72,13 +92,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.uniform2f(uniforms.viewport, w, h)
     },
-    draw(mesh: Geometry, highs: number, flash: number) {
+    draw(mesh: Geometry, ink: Float32Array) {
       gl.clear(gl.COLOR_BUFFER_BIT)
-      const glow = Math.min(1, 0.4 * highs + 0.78 * flash)
-      const light = 1 + 0.042 * highs + 0.045 * flash
-      gl.uniform3f(uniforms.orange,
-        (254 - 7 * glow) * light / 255, (164 + 76 * glow) * light / 255, (108 + 124 * glow) * light / 255)
-      gl.uniform3f(uniforms.ivory, 247 * light / 255, 240 * light / 255, 232 * light / 255)
+      gl.uniform3fv(uniforms.primary, ink, 0, 3)
+      gl.uniform3fv(uniforms.secondary, ink, 3, 3)
+      gl.uniform1i(uniforms.profile, mesh.profile)
       gl.uniform1f(uniforms.sides, mesh.sides)
       gl.uniform4fv(uniforms.shape, mesh.shape, 0, mesh.count * 4)
       gl.uniform4fv(uniforms.placement, mesh.placement, 0, mesh.count * 4)
