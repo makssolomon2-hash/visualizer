@@ -10,6 +10,7 @@ import { BeatTracker } from './tracker.ts'
 import { Projector } from './projector.ts'
 import { palettes } from './palettes.ts'
 import { CueDeck, type Look, type Boundary } from './cues.ts'
+import { SceneCycle } from './scene-cycle.ts'
 
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T
 const canvas = byId<HTMLCanvasElement>('stage')
@@ -21,6 +22,9 @@ const sens = byId<HTMLInputElement>('sens')
 const reaction = byId<HTMLInputElement>('react')
 const meter = document.querySelectorAll('.meter i')
 const scenes = [...document.querySelectorAll<HTMLButtonElement>('[data-scene]')]
+const cycle = new SceneCycle()
+const cycleButton = byId('cycle')
+const cycleTime = byId<HTMLSelectElement>('cycleTime')
 const clock = new BeatClock(performance.now())
 const taps = new TapTempo()
 const playback = new Playback()
@@ -53,11 +57,37 @@ function notify(message: string, persistent = false) {
 }
 
 function choose(button: HTMLButtonElement, preview = false) {
+  cycle.restart(performance.now())
   if (preview) deck.begin()
   deck.selectScene(button.dataset.scene as Scene, playback.position)
   reflectLooks()
 }
 scenes.forEach(button => button.onclick = event => choose(button, event.shiftKey))
+
+function stepScene(direction: number) {
+  const index = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
+  choose(scenes[(index + direction + scenes.length) % scenes.length])
+}
+
+let cycleMeter = -1
+function showCycle() {
+  const percent = Math.floor(cycle.progress * 100)
+  if (percent === cycleMeter) return
+  cycleMeter = percent
+  cycleButton.style.setProperty('--elapsed', percent + '%')
+}
+cycleButton.onclick = () => {
+  cycle.enabled = !cycle.enabled
+  cycle.restart(performance.now())
+  cycleButton.setAttribute('aria-pressed', String(cycle.enabled))
+  showCycle()
+}
+cycleTime.onchange = () => {
+  cycle.seconds = Number(cycleTime.value)
+  cycle.restart(performance.now())
+  showCycle()
+  cycleTime.blur()
+}
 
 function swatch(element: HTMLElement, colors: readonly number[]) {
   element.style.setProperty('--first', 'rgb(' + colors.slice(0, 3).join(' ') + ')')
@@ -67,7 +97,6 @@ function swatch(element: HTMLElement, colors: readonly number[]) {
 function selectPalette(index: number) {
   deck.selectPalette(index, playback.time, playback.paused)
   reflectLooks()
-  if (!spectrum.panel.hidden) spectrum.resize()
 }
 
 function showPalette() {
@@ -76,7 +105,9 @@ function showPalette() {
   swatch(picker, colors)
   picker.title = 'Palette · ' + name + ' (C to cycle)'
   picker.setAttribute('aria-label', 'Color palette, ' + name)
-  document.documentElement.style.setProperty('--accent', 'rgb(' + colors.slice(0, 3).join(' ') + ')')
+  const accent = 'rgb(' + colors.slice(0, 3).join(' ') + ')'
+  document.documentElement.style.setProperty('--accent', accent)
+  spectrum.setAccent(accent)
   paletteButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === palette.index)))
 }
 
@@ -101,7 +132,6 @@ const paletteButtons = palettes.map(({ name, colors }, index) => {
   choices.append(button)
   return button
 })
-showPalette()
 picker.onclick = () => openPicker(choices.hidden)
 function dismissPicker(event: Event) {
   if (choices.hidden || !(event.target instanceof Node)) return
@@ -189,7 +219,12 @@ const audio = new AudioInput((event, message) => {
   if (message) notify(message)
 })
 const sources = sourceMenu(audio)
-const spectrum = spectrumPreview(audio, measure)
+const spectrum = spectrumPreview(audio, measure, () => {
+  tracker.reset()
+  lastMatch = -Infinity
+  showAuto()
+})
+showPalette()
 
 function showAuto() {
   const locked = Number.isFinite(lastMatch)
@@ -197,9 +232,11 @@ function showAuto() {
   auto.setAttribute('aria-label', 'Auto sync from ' + name)
   auto.setAttribute('aria-pressed', String(autoSync))
   auto.dataset.locked = String(locked)
-  auto.querySelector('span')!.textContent = !autoSync ? 'Auto' : locked ? 'Locked' : 'Listening'
+  const noBass = audio.lowHz >= 160
+  auto.querySelector('span')!.textContent = !autoSync ? 'Auto BPM' : locked ? 'Locked' : noBass ? 'No bass' : 'Listening'
   auto.title = !autoSync ? 'Auto sync from ' + name + ' (A)' : locked ?
     'Following ' + name + '. Click for manual tempo (A)' :
+    noBass ? 'Include frequencies below 160 Hz for Auto BPM. Holding the last tempo.' :
     'Waiting for a regular kick pattern. Click for manual tempo (A)'
 }
 
@@ -329,9 +366,10 @@ byId('cue').onclick = byId('cancel').onclick = toggleCue
 byId('take').onclick = () => take()
 byId('beat').onclick = () => take('beat')
 byId('bar').onclick = () => take('bar')
-byId('blackout').onclick = () => {
+byId('cut').onclick = byId('blackout').onclick = () => {
   projector.blackedOut = !projector.blackedOut
   lighting.block(playback.paused || projector.blackedOut)
+  byId('cut').setAttribute('aria-pressed', String(projector.blackedOut))
   byId('blackout').hidden = !projector.blackedOut
 }
 
@@ -402,7 +440,8 @@ document.addEventListener('keydown', event => {
     return
   }
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
-      event.target === bpm || event.defaultPrevented) return
+      event.target instanceof HTMLSelectElement ||
+      (event.target instanceof HTMLInputElement && event.target.type === 'number') || event.defaultPrevented) return
   const key = event.key.toLowerCase()
   if (key === 'tab') {
     tabNavigation = true
@@ -463,18 +502,15 @@ document.addEventListener('keydown', event => {
       toggleCue()
       break
     case 'g': take(); break
+    case 'd': cycleButton.click(); break
     case 'v': byId('spectrum').click(); break
     case 'w': lighting.white.click(); break
+    case ',': case '.': lighting.nudgeRate(key === ',' ? -1 : 1); break
     case 'x':
       if (event.shiftKey) lighting.sync.click()
       else lighting.hold()
       break
-    case 'arrowleft': case 'arrowright': {
-      const current = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
-      const step = key === 'arrowleft' ? -1 : 1
-      choose(scenes[(current + step + scenes.length) % scenes.length])
-      break
-    }
+    case 'arrowleft': case 'arrowright': stepScene(key === 'arrowleft' ? -1 : 1); break
     case 'arrowup': case 'arrowdown':
       changeBpm(clock.bpm + (key === 'arrowup' ? 1 : -1) * (event.shiftKey ? 5 : 1), performance.now())
       break
@@ -568,12 +604,16 @@ function render() {
     meter.forEach((dot, i) => dot.classList.toggle('lit', i === (count & 3)))
   }
 
+  if (cycle.enabled) {
+    if (cycle.advance(now, playback.paused || projector.blackedOut, !!deck.preview, down)) stepScene(1)
+    showCycle()
+  }
   playback.advance(now, clock.motion(now), beat, down, signal, reaction.valueAsNumber * 0.01)
   const { live, preview } = deck
   playback.update(live)
   if (preview) playback.update(preview)
-  const white = lighting.background(now, count, down, clock.bpm)
-  projector.draw(live, playback, white)
+  const shade = lighting.background(now, beat, down, clock.bpm)
+  projector.draw(live, playback, shade)
   if (!renderer || document.hidden) return
   const projecting = projector.active
   const stage = projecting && preview ? preview : live
@@ -583,12 +623,12 @@ function render() {
     if (topInset > 0.1) {
       for (let i = 1; i < mesh.count * 4; i += 4) mesh.placement[i] += topInset
     }
-    renderer.draw(mesh, stage.palette.ink, white)
+    renderer.draw(mesh, stage.palette.ink, shade)
   }
   if (preview && miniRenderer && !hidden) {
     const mini = projecting ? live : preview
     playback.compose(mesh, mini, 224, 126)
-    miniRenderer.draw(mesh, mini.palette.ink, white)
+    miniRenderer.draw(mesh, mini.palette.ink, shade)
   }
 
   // Sustained slow frames (e.g. a software GPU driving a projector) reduce

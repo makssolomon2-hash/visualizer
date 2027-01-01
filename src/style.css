@@ -42,7 +42,7 @@ body { margin: 0; overflow: hidden; user-select: none }
   margin-left: var(--space);
   border-left: 1px solid var(--rule);
 }
-button, input {
+button, input, select {
   font: inherit;
   color: inherit;
   padding: 0;
@@ -66,7 +66,7 @@ button {
   transition: background-color 140ms, color 140ms, border-color 140ms;
 }
 button:hover { background-color: rgb(247 240 232 / 8%) }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+:is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 button:active { color: var(--accent) }
 svg {
   width: 21px;
@@ -164,8 +164,8 @@ output { color: var(--accent); font-size: 12px }
   letter-spacing: -0.035em;
 }
 #bpm:focus-visible { outline: none; color: var(--accent) }
-#bpm::-webkit-inner-spin-button, #bpm::-webkit-outer-spin-button { appearance: none; margin: 0 }
-#bpm::selection { color: var(--black); background: var(--accent) }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0 }
+input::selection { color: var(--black); background: var(--accent) }
 .meter { display: flex; gap: 5px }
 .meter i { width: 5px; height: 5px; border-radius: 50%; background: rgb(247 240 232 / 22%) }
 .meter .lit { background: var(--accent) }
@@ -206,7 +206,6 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
   border-color: var(--accent);
   background-color: color-mix(in srgb, var(--accent) 9%, transparent);
 }
-#auto[aria-pressed=true] svg { display: none }
 #auto[data-locked=true] { color: var(--black); background: var(--accent) }
 #output { padding: 0 9px; gap: 7px; border: 1px solid transparent }
 #output svg { width: 19px }
@@ -225,7 +224,17 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 #source span, #spectrumInput { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #source svg { flex: none }
 #liveSource { margin: 4px 8px 8px; padding: 5px 0 11px; color: var(--accent); font-size: 13px; overflow-wrap: anywhere; border-bottom: 1px solid var(--rule) }
-#spectrum { width: 40px; min-width: 40px; padding: 0 }
+#spectrum { position: relative; width: 40px; min-width: 40px; padding: 0 }
+#spectrum[data-filtered=true]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 #spectrum[aria-expanded=true] { color: var(--accent); border-color: var(--accent) }
 #spectrumPanel {
   position: absolute;
@@ -246,6 +255,28 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 #closeSpectrum { width: 30px; min-width: 30px; height: 30px }
 #closeSpectrum svg { width: 16px; height: 16px }
 #spectrumPlot { width: 100%; height: clamp(110px, 21dvh, 240px); display: block; cursor: crosshair; touch-action: none }
+.bandControls, .bandPresets, .bandLimits, .bandLimits label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.bandControls { padding: 8px 4px 0 }
+.bandPresets { gap: 2px }
+.bandPresets button { padding: 0 10px; height: 28px; border-radius: 7px; font-size: 12px }
+.bandPresets button[aria-pressed=true] { color: var(--black); background: var(--accent) }
+.bandLimits { margin-left: auto }
+.bandLimits label { gap: 5px; color: rgb(247 240 232 / 72%) }
+.bandLimits input {
+  width: 58px;
+  height: 28px;
+  appearance: textfield;
+  color: var(--accent);
+  text-align: center;
+  border-radius: 6px;
+  border: 1px solid var(--rule);
+  background: var(--black);
+}
 #source[aria-expanded=true] { color: var(--accent) }
 #sources:not([hidden]) {
   left: 56%;
@@ -271,7 +302,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 .on, [aria-pressed=true] .off { display: none }
 [aria-pressed=true] .on { display: inline }
 #dock .actions { gap: 4px }
-.playback, .lighting {
+.playback, .lighting, .cycle {
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -279,7 +310,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
   background: var(--black);
   margin-right: 8px;
 }
-.playback button, .lighting button {
+:is(.playback, .lighting, .cycle) button {
   width: 47px;
   height: 40px;
   border-radius: 8px;
@@ -288,11 +319,30 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
   gap: 3px;
   color: rgb(247 240 232 / 68%);
 }
-.lighting { margin: 0 0 0 8px; justify-content: space-evenly }
+.lighting, .cycle { margin: 0 0 0 8px; justify-content: space-evenly; align-items: center }
 .lighting button { width: 52px }
+.cycle { grid-area: cycle }
+select {
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 4px;
+  height: 36px;
+  border-radius: 7px;
+  background: #201f1d;
+}
+select:hover { background: #2a2926 }
+#cycle { position: relative; overflow: hidden }
+#cycle[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto auto 0 0;
+  width: var(--elapsed, 0%);
+  height: 2px;
+  background: var(--accent);
+}
 #holdStrobe { touch-action: none }
-:is(.playback, .lighting) svg { width: 18px; height: 18px; stroke-width: 2 }
-:is(.playback, .lighting) [aria-checked=true], #holdStrobe[aria-pressed=true] {
+:is(.playback, .lighting, .cycle) svg { width: 18px; height: 18px; stroke-width: 2 }
+:is(.playback, .lighting) [aria-checked=true], #holdStrobe[aria-pressed=true], #cycle[aria-pressed=true] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
@@ -325,7 +375,7 @@ body:not(.clean) #reveal { display: none }
 
 [hidden], .clean #cueBar, .clean #blackout { display: none }
 #cue { padding: 0 11px; margin-right: 4px }
-#cue[aria-pressed=true], #take, .takes [aria-pressed=true] {
+#cue[aria-pressed=true], #cut[aria-pressed=true], #take, .takes [aria-pressed=true] {
   color: var(--black);
   border-color: var(--accent);
   background: var(--accent);
@@ -446,24 +496,15 @@ kbd {
   .keyGroups { grid-template-columns: 1fr }
 }
 
-@media (max-width: 2140px) {
-  :root { --space: 14px; --gap: 13px }
-  .key { padding: 0 10px }
-  .fader { width: 112px }
-  .scenes button { width: 36px; min-width: 36px }
-  #dock { padding-block: 15px }
-}
-@media (max-width: 1960px) {
-  #output span { display: none }
-  #output { padding: 0 }
-  .tempo-buttons { gap: 5px }
-}
-@media (max-width: 1890px) {
+@media (max-width: 2359px) {
   :root { --gap: 14px; --space: 16px }
+  .key { padding: 0 10px }
+  .scenes button { width: 36px; min-width: 36px }
   #dock {
     display: grid;
-    grid-template-columns: auto auto auto;
-    grid-template-areas: "scenes lighting tempo" "actions actions audio";
+    padding-block: 15px;
+    grid-template-columns: auto auto auto auto;
+    grid-template-areas: "scenes cycle lighting tempo" "actions actions actions audio";
     gap: 12px 0;
   }
   #dock .scenes { grid-area: scenes; justify-content: space-between }
@@ -476,33 +517,39 @@ kbd {
   #cue { margin: 0 }
   .fader { width: 118px }
   .tempo .fader { flex: 1 }
-  .tempo-buttons { gap: 8px }
-  #output span { display: inline }
   #output { padding: 0 8px }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1220px) {
   :root { --space: 10px; --gap: 8px }
   #output span, .tempo-buttons svg { display: none }
   #output { padding: 0 }
   .scenes button { width: 33px; min-width: 32px }
   #source { width: 122px }
   .fader { width: 104px }
-  .playback button, .lighting button { width: 44px }
+  :is(.playback, .lighting, .cycle) button { width: 44px }
 }
-@media (max-width: 930px) {
+@media (min-width: 1016px) and (max-width: 1100px) {
+  .fader { width: 96px }
+  #source { width: 100px }
+  #palette { width: 48px }
+  .scenes button { width: 32px }
+  :is(.lighting, .cycle) button { width: 40px }
+}
+@media (max-width: 1015px) {
   #plotHint { display: none }
   :root { --bottom: max(env(safe-area-inset-bottom), 12px) }
   #dock {
     width: min(94vw, 450px);
-    grid-template-columns: 1fr;
-    grid-template-areas: "scenes" "lighting" "tempo" "audio" "actions";
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "scenes scenes" "cycle lighting" "tempo tempo" "audio audio" "actions actions";
     padding: 12px;
     gap: 7px;
   }
   #dock > div:not(.scenes) { margin-left: 0; padding-left: 0; border: 0 }
   #sources:not([hidden]) { left: 50% }
-  .lighting { margin: 0 }
-  .lighting button { flex: 1; height: 32px; flex-direction: row; font-size: 12px; gap: 6px }
+  .cycle, .lighting { margin: 0 }
+  :is(.cycle, .lighting) button { flex: 1; height: 36px }
+  select { height: 32px }
   .fader { width: auto; min-width: 0; flex: 1 }
   #dock .audio { gap: 7px }
   #source { width: 112px }
@@ -510,14 +557,20 @@ kbd {
   .playback { padding: 2px; gap: 1px }
   .playback button { width: 36px; height: 36px; min-width: 30px }
   .playback span { display: none }
-  #auto { width: 70px }
+  #auto { width: 70px; font-size: 12px; padding: 0 2px; white-space: nowrap }
   #dock .actions { gap: 1px }
   #cue { min-width: 40px; padding: 0 7px }
   #spectrumPanel { padding: 4px 6px 6px }
   #spectrumPanel header { gap: 5px }
   #spectrumPlot { height: clamp(85px, 17dvh, 154px) }
+  .bandControls { flex-wrap: wrap; gap: 5px; justify-content: center; padding: 5px 0 0 }
+  .bandControls strong { display: none }
+  .bandPresets { width: 100% }
+  .bandPresets button { flex: 1; padding: 0; height: 25px }
+  .bandLimits { margin: 0 }
+  .bandLimits input { height: 24px }
 }
-@media (max-width: 449px), (max-height: 530px) and (min-width: 600px) and (max-width: 930px) {
+@media (max-width: 449px), (max-height: 530px) and (min-width: 600px) and (max-width: 1015px) {
   .scenes button { width: 32px; min-width: 30px }
   .actions button { width: 29px; min-width: 28px }
   #palette { width: 48px }
@@ -528,10 +581,12 @@ kbd {
   .fader > span, output { font-size: 11px }
   .meter { gap: 2px }
   .meter i { width: 4px; height: 4px }
-  #auto { width: 60px; font-size: 11px }
+  #auto { width: 64px; font-size: 11px; padding: 0 }
+  :is(.cycle, .lighting) button { min-width: 35px; font-size: 10px }
+  select { font-size: 11px; padding: 0 2px }
   #cue { padding: 0 5px; min-width: 36px }
 }
-@media (max-width: 400px), (max-height: 530px) and (min-width: 600px) and (max-width: 758px) {
+@media (max-width: 400px), (max-height: 530px) and (min-width: 600px) and (max-width: 1015px) {
   .audio .fader > span { flex-direction: column; align-items: flex-start }
   #peak { font-size: 11px }
   #source { width: 84px }
@@ -541,11 +596,11 @@ kbd {
   #dock { padding-block: 8px; gap: 5px 0 }
   #spectrumPlot { height: clamp(72px, 19dvh, 100px) }
 }
-@media (max-height: 530px) and (min-width: 600px) and (max-width: 930px) {
+@media (max-height: 530px) and (min-width: 600px) and (max-width: 1015px), (min-width: 850px) and (max-width: 1015px) {
   #dock {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas: "scenes tempo" "lighting audio" "actions actions";
-    width: min(97vw, 760px);
+    grid-template-columns: auto 1fr calc(50% - 5px);
+    grid-template-areas: "scenes scenes tempo" "cycle lighting audio" "actions actions actions";
+    width: min(97vw, 920px);
     padding: 8px;
     gap: 4px 10px;
   }
@@ -555,8 +610,29 @@ kbd {
   .lighting button { width: auto }
   .lighting { align-self: center }
   #sources:not([hidden]) { left: 70% }
+  .bandPresets { width: 48% }
+  .bandControls { justify-content: space-around }
+}
+@media (max-height: 530px) and (min-width: 600px) and (max-width: 680px) {
+  #source { width: 74px }
+  #dock .actions > button { width: 36px }
+}
+@media (max-width: 360px) {
+  #dock { padding-inline: 8px }
+  #dock .actions > button:not(#cue) { width: 24px; min-width: 24px }
+  #dock .playback button { width: 28px; min-width: 27px }
+  .cycle button { width: 37px }
+  .lighting button { width: 36px }
+  #dock .audio { gap: 5px }
+  #source { width: 78px }
 }
 @media (max-height: 540px) and (max-width: 599px) {
   #dock { padding-block: 6px; gap: 3px }
   #spectrumPlot { height: 76px }
+}
+@media (max-height: 455px) and (max-width: 599px) {
+  :root { --bottom: 4px }
+  #dock { gap: 1px; padding-block: 3px }
+  #spectrumPanel { bottom: calc(100% + 4px); padding-block: 0 4px }
+  #spectrumPlot { height: 64px }
 }

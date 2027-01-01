@@ -37,7 +37,25 @@ The spectrum opens on the controller when audio starts. Press **V** or click the
 
 - Read frequency from left to right on a logarithmic 20 Hz–20 kHz scale. The vertical scale shows the browser analyzer's relative dB values. The colored curve shows current levels. The thin line holds recent peaks and falls away.
 - Hover for frequency and level. The graph labels prominent peaks automatically. Click a peak to mark its integer multiples up to 10×. For example, selecting 220 Hz draws guides at 440 Hz, 660 Hz, 880 Hz and higher. A guide marks where an overtone would occur. The measured curve shows whether it is present. Click the root again to clear the guides.
-- The analyzer reads the input before the Reaction and Sensitivity controls. It keeps monitoring when visuals pause. The spectrum uses a separate 16,384-point FFT at 44.1 or 48 kHz, with 32,768 points at higher rates above 64 kHz. Beat detection retains its shorter 2,048-point window.
+- The analyzer reads the full input before filtering, Reaction and Sensitivity. It keeps monitoring when visuals pause. The spectrum uses a separate 16,384-point FFT at 44.1 or 48 kHz, with 32,768 points above 64 kHz.
+
+## Choose which frequencies drive the visuals
+
+Press **V**. Drag across the graph to choose a band, drag either handle to fine-tune it, or type the **Low** and **High** limits in Hz. You can set this up before connecting audio. For a quick start, try **Kick** to make the tunnel respond to the low end of a drum track.
+
+| Preset | Range | Drives |
+| --- | --- | --- |
+| All | 20–20,000 Hz | Restores all audio reactions. |
+| Kick | 40–120 Hz | Low-end expansion, kick pulses and beat tracking. |
+| Bass | 20–160 Hz | Includes deeper sub-bass and the upper part of the bass band. |
+| Mids | 160–3,000 Hz | Rotation and shape changes. |
+| Highs | 3,000–20,000 Hz | Brightness. |
+
+Dimmed frequencies remain visible for comparison. The filter only affects analysis. It leaves the music unchanged, stays active when you hide the graph or switch sources and resets to **All** on page reload. A dot on the graph button indicates a limited range. Hover over the button to see the limits.
+
+With **Auto BPM** on, changing the band restarts kick detection. **No bass** means the selection excludes the kick detector's range. The clock holds its last tempo until you bring the bass back. The normal BPM animation continues even if nothing is in range. Turn off **Pulse** with **U** to keep just the motion.
+
+The detector estimates each peak's frequency before accepting it. It uses 2,048 samples for **All** and 4,096 for a selected band at 44.1 or 48 kHz (8,192 above 64 kHz). At 48 kHz, the clock compensates for about 21 ms or 43 ms of analysis delay respectively. Very close simultaneous tones can blend. **Kick** selects a frequency band, so bass notes in that same band can also trigger it.
 
 ## Play on a second screen
 
@@ -57,7 +75,7 @@ The playback buttons apply to all scenes on both screens. Motion and Pulse start
 | Freeze the current frame | Press **K** or click **Pause**. Press it again to resume from that position. |
 | Keep moving without pulses | Turn **Pulse** off with **U**. Rotation and travel continue. Beat accents, bass expansion, kick pulses and brightness changes stop. |
 | Pulse in place | Leave **Pulse** on and turn **Motion** off with **R**. The beat still drives expansion while rotation and travel hold still. |
-| Cut the audience screen to black | Press **B**. Press it again to restore the visual. |
+| Cut the audience screen to black | Press **B** or click the crossed-out eye beside Output. Repeat to restore the visual. |
 
 Pause holds animation and palette fades. The beat clock and any active audio analysis stay running, so pulses are in time when you resume. Scheduled cues wait for the next selected beat or bar after you resume. You can still choose scenes and colors manually while paused. If both Motion and Pulse are off, press **K** to restart both.
 
@@ -68,8 +86,19 @@ Turning off Pulse also turns off Flash. To bring back flashes, enable Pulse and 
 **W** toggles a steady white background with dark outlines and the selected accent color. **Strobe** briefly reverses the background on both displays. It flashes white on the standard dark background and dark in White mode. It is separate from the shape-only **Flash** control.
 
 - Click **Strobe** or press **Shift + X** for continuous beat sync. Repeat to stop.
-- Hold **X** or press and hold **Hold** for a momentary strobe. It starts on contact and continues on the beat. Release to stop. A held strobe also stops if the controller loses focus.
-- **Esc**, Pause and Blackout stop the strobe. It stays off after resuming. Each background flash lasts about 95 ms, with at least 460 ms between starts. Above 125 BPM it follows alternate beats.
+- Hold **X** or press and hold **Hold** for a momentary strobe. It starts on contact and continues on the selected grid. Release to stop. A held strobe also stops if the controller loses focus.
+- Choose a division next to **Hold** or use **comma** to slow down and **period** to speed up. The same setting drives both modes. Press **Space** on beat one to realign the pattern.
+- **Esc**, Pause and Blackout stop the strobe. It stays off after resuming.
+
+| Division | Pattern | At 120 BPM |
+| --- | --- | --- |
+| 1/1 | Once per four-beat bar | 2 seconds |
+| 1/2 | Every two beats | 1 second |
+| 1/4 (default) | Every beat | 500 ms |
+| 1/8 | Twice per beat | 250 ms |
+| 1/16 | Four times per beat | 125 ms |
+
+Full background reversals are limited to one every 460 ms at most. Faster patterns use softer pulses between full accents. These are subtle in White mode. Pulse length shortens with the selected interval and never exceeds 95 ms.
 
 **Flashing light warning.** The background strobe changes the entire projected image. Leave it off for audiences sensitive to flashing lights. See [W3C guidance on flashing content](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
 
@@ -90,7 +119,7 @@ Press **B** for blackout. With a projector open, only the audience output goes b
 
 ## Follow the beat
 
-Click **Auto** or press **A** to follow the selected input. **Listening** means Triad is waiting for a regular bass pulse. After at least four clear kicks, **Locked** means it is matching both tempo and beat timing. The BPM number and fader follow the detected tempo together, even when the number field has focus. Switching inputs keeps the last tempo while Auto listens for a new pattern. Use **Sync** on the first beat of a bar to align the four dots with the track.
+Click **Auto BPM** or press **A** to follow the selected input. **Listening** means Triad is waiting for a regular bass pulse. After at least four clear kicks, **Locked** means it is matching both tempo and beat timing. The BPM number and fader follow the detected tempo together, even when the number field has focus. Switching inputs keeps the last tempo while Auto listens for a new pattern. Use **Sync** on the first beat of a bar to align the four dots with the track.
 
 If the kick drops out, the clock keeps the last tempo. The button returns to **Listening** after three seconds without a match. Triad follows the beat again when a clear pattern returns. Adjust Sensitivity if the kicks are faint. Syncopated or irregular bass can produce a half-time or double-time reading.
 
@@ -100,9 +129,13 @@ Press **A** again, tap a tempo, or edit the BPM to take manual control. The inpu
 
 Use the six scene buttons or press a number key. The current BPM, beat grid and Auto Sync settings carry over when you switch.
 
+**Cycle** advances through the six scenes in order and loops back to the tunnel. Choose 5, 10, 15 or 30 seconds, or 1, 2 or 5 minutes. Press **D** or click **Cycle** to start or stop. It starts off with a 30-second interval. A small line under the button tracks progress. Each change lands on the first beat at or after the interval, even without audio.
+
+Choosing a scene manually restarts its timer. Pause and Blackout suspend the countdown. A private Cue takes priority and gives you a fresh interval after you take or cancel it. The selected palette stays in place.
+
 | Key | Scene | Motion |
 | --- | --- | --- |
-| 1 | Hexagon tunnel | Alternating hexagons expand out of the center. |
+| 1 | Hexagon tunnel | A new ring emerges every four beats. Kicks widen the outlines as the rings expand. |
 | 2 | Triangle vortex | Five nested triangles turn and expand. |
 | 3 | Orbital rings | Open rings rotate in opposite directions around a pulsing core. |
 | 4 | Bloom | Eight overlapping circles form a rotating flower that opens with the bass. |
@@ -117,6 +150,7 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | --- | --- |
 | ? | Show or close the shortcut guide. |
 | 1–6 / ← / → | Select a scene directly or cycle through them. |
+| D | Start or stop timed scene changes. |
 | Q / Shift + 1–6 | Toggle Cue or load a specific scene into preview. |
 | C / Shift + C | Next or previous palette. |
 | G | Take the preview live now. |
@@ -131,13 +165,14 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | ↓ / ↑ | Lower or raise BPM by one. Hold Shift for five. |
 | A | Toggle automatic tempo and beat tracking. |
 | M | Toggle the selected audio source. The icon lights up during capture. |
-| V | Show or hide the spectrum on the laptop. |
+| V | Show or hide the spectrum and reaction filter on the laptop. |
 | [ / ] | Decrease or increase sensitivity by five percentage points. |
 | − / + | Decrease or increase audio reaction by five percentage points. |
 | L | Toggle rate-limited flash accents. |
 | W | Switch between dark and white backgrounds. |
 | Shift + X | Toggle the beat-synced background strobe. |
 | Hold X | Run the background strobe until release. |
+| Comma / period | Select a slower or faster strobe division. |
 | P | Open or focus the audience output. |
 | F | Toggle fullscreen in the active window. |
 | H | Hide or restore the panel. You can also tap the hidden stage to restore it. |
@@ -158,7 +193,8 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/lighting.ts` handles white mode and the synced or momentary background strobe.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
+- `src/scene-cycle.ts` times scene changes and waits for a beat.
 - `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.
 - `src/source-menu.ts` and `src/audio-input.ts` select and capture a microphone, shared audio or a specific mixer input. Hiding controls leaves capture active.
-- `src/spectrum.ts` measures band envelopes and detects kicks for every source.
+- `src/reaction-filter.ts` handles range selection. `src/spectrum.ts` measures in-range peaks and detects kicks for every source.
 - `src/frequencies.ts` and `src/spectrum-preview.ts` find peaks and render the laptop spectrum and harmonic guides.

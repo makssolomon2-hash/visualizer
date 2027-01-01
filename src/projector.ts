@@ -116,10 +116,10 @@ export class Projector {
     }
   }
 
-  draw(look: Look, playback: Playback, white: boolean) {
+  draw(look: Look, playback: Playback, shade: number) {
     if (!this.renderer || this.driver === window) return
     if (this.blackedOut) return this.renderer.blackout()
     playback.compose(this.mesh, look, this.width, this.height)
-    this.renderer.draw(this.mesh, look.palette.ink, white)
+    this.renderer.draw(this.mesh, look.palette.ink, shade)
   }
 }

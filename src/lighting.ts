@@ -4,9 +4,14 @@ export function lightingControls() {
   const white = document.querySelector<HTMLButtonElement>('#white')!
   const sync = document.querySelector<HTMLButtonElement>('#strobe')!
   const hold = document.querySelector<HTMLButtonElement>('#holdStrobe')!
+  const rate = document.querySelector<HTMLSelectElement>('#strobeRate')!
   const strobe = new Strobe()
   let light = false
   let owner: string | number | undefined
+  rate.onchange = () => {
+    strobe.setDivision(Number(rate.value))
+    rate.blur()
+  }
 
   function set(mode: Strobe['mode'], trigger?: string | number) {
     if (mode !== 'off' && hold.disabled) return
@@ -40,6 +45,12 @@ export function lightingControls() {
 
   return {
     white, sync,
+    nudgeRate(direction: number) {
+      const option = rate.options[rate.selectedIndex + direction]
+      if (!option) return
+      rate.value = option.value
+      strobe.setDivision(Number(rate.value))
+    },
     hold: (key = 'x') => set('hold', key),
     release: () => release(),
     cancel() {
@@ -52,7 +63,10 @@ export function lightingControls() {
       sync.disabled = hold.disabled = disabled
     },
     background(now: number, beat: number, down: boolean, bpm: number) {
-      return light !== strobe.sample(now, beat, down, bpm)
+      const hit = strobe.sample(now, beat, down, bpm)
+      // On a white base keep the intermediate ticks close to white.
+      if (light && hit > 0 && hit < 1) return 0.968
+      return light ? 1 - hit : hit
     }
   }
 }

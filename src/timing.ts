@@ -70,13 +70,16 @@ export class FlashGate {
   }
 }
 
-// All full-background hits use one cooldown, including repeated taps,
-// mode changes and manual beat resets. Never replay skipped beats.
+// The grid is anchored to the beat clock. Use subdued pulses between full
+// accents on fast divisions. A shared cooldown also covers taps and resyncs.
 export class Strobe {
   mode: 'off' | 'sync' | 'hold' = 'off'
+  division = 4
+  private lastSlot = -Infinity
   private last = -Infinity
   private until = -Infinity
   private immediate = false
+  private strength = 0
 
   set(mode: Strobe['mode']) {
     this.mode = mode
@@ -84,14 +87,30 @@ export class Strobe {
     this.until = -Infinity
   }
 
-  sample(now: number, beatIndex: number, newBeat: boolean, bpm: number) {
-    if (this.mode === 'off') return false
-    const accent = newBeat && (bpm <= 125 || beatIndex % 2 === 0)
-    if ((this.immediate || accent) && now - this.last >= 460) {
-      this.last = now
-      this.until = now + 95
+  setDivision(value: number) {
+    if (![1, 2, 4, 8, 16].includes(value)) return
+    this.division = value
+    this.lastSlot = -Infinity
+  }
+
+  sample(now: number, beat: number, newBeat: boolean, bpm: number) {
+    const slot = Math.floor(beat * this.division / 4)
+    const next = slot > this.lastSlot && Number.isFinite(this.lastSlot)
+    if (newBeat || slot > this.lastSlot) this.lastSlot = slot
+    if (this.mode === 'off') return 0
+    const sync = newBeat && (this.division >= 4 || Math.floor(beat) % (4 / this.division) === 0)
+    if (this.immediate || next || sync) {
+      const period = 240000 / (bpm * this.division)
+      let stride = 1
+      while (period * stride < 480) stride *= 2
+      const full = (this.immediate || slot % stride === 0) && now - this.last >= 460
+      if (full || (stride > 1 && now >= this.until)) {
+        if (full) this.last = now
+        this.strength = full ? 1 : 0.24
+        this.until = now + Math.min(95, period * 0.4)
+      }
     }
     this.immediate = false
-    return now < this.until
+    return now < this.until ? this.strength : 0
   }
 }

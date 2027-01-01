@@ -44,28 +44,64 @@ test('shows available input names and keeps private capture identifiers out of t
   assert.equal(sourceName({ kind: 'mic' }, { getAudioTracks: () => [{label:'USB input 1'}] }), 'USB input 1')
 })
 
-test('strobe starts off, flashes only on eligible beats and drops alternate beats at fast tempos', () => {
+test('strobe starts off and uses soft pulses between full accents at fast tempos', () => {
   const gate = new Strobe()
-  assert.equal(gate.sample(0, 0, true, 120), false)
+  assert.equal(gate.sample(0, 0, true, 120), 0)
   gate.set('sync')
-  assert.equal(gate.sample(10, 0, false, 120), false)
-  assert.equal(gate.sample(500, 1, true, 120), true)
-  assert.equal(gate.sample(594, 1, false, 120), true)
-  assert.equal(gate.sample(595, 1, false, 120), false)
-  assert.equal(gate.sample(1000, 2, true, 120), true)
-  assert.equal(gate.sample(1500, 3, true, 160), false)
-  assert.equal(gate.sample(1875, 4, true, 160), true)
+  assert.equal(gate.sample(10, 0, false, 120), 0)
+  assert.equal(gate.sample(500, 1, true, 120), 1)
+  assert.equal(gate.sample(594, 1, false, 120), 1)
+  assert.equal(gate.sample(595, 1, false, 120), 0)
+  assert.equal(gate.sample(1000, 2, true, 120), 1)
+  assert.equal(gate.sample(1500, 3, true, 160), 0.24)
+  assert.equal(gate.sample(1875, 4, true, 160), 1)
 })
 
 test('holding starts immediately, release is instant and rearming cannot bypass the cooldown', () => {
   const gate = new Strobe()
   gate.set('hold')
-  assert.equal(gate.sample(0, 1, false, 120), true)
+  assert.equal(gate.sample(0, 1, false, 120), 1)
   gate.set('off')
-  assert.equal(gate.sample(1, 1, false, 120), false)
+  assert.equal(gate.sample(1, 1, false, 120), 0)
   gate.set('hold')
-  assert.equal(gate.sample(10, 1, false, 120), false)
+  assert.equal(gate.sample(10, 1, false, 120), 0)
   gate.set('sync')
-  assert.equal(gate.sample(459, 0, true, 120), false)
-  assert.equal(gate.sample(460, 0, true, 120), true)
+  assert.equal(gate.sample(459, 0, true, 120), 0)
+  assert.equal(gate.sample(460, 0, true, 120), 1)
+})
+
+test('strobe follows all five divisions across the BPM range with a shared full-flash limit', () => {
+  for (const bpm of [60, 120, 128, 220]) {
+    for (const division of [1, 2, 4, 8, 16]) {
+      const gate = new Strobe()
+      gate.setDivision(division)
+      gate.set('sync')
+      let full = -Infinity
+      for (let i = 0; i < 128; i++) {
+        const beat = i / 16
+        const now = beat * 60000 / bpm
+        const value = gate.sample(now, beat, i % 16 === 0, bpm)
+        if (i % (64 / division) === 0) {
+          assert.ok(value > 0)
+          if (value === 1) {
+            assert.ok(now - full >= 460)
+            full = now
+          }
+        } else if (i % (64 / division) >= 32 / division) assert.equal(value, 0)
+      }
+    }
+  }
+})
+
+test('live division changes follow the next grid slot and resync resets the bar', () => {
+  const gate = new Strobe()
+  gate.set('sync')
+  assert.equal(gate.sample(0, 0, true, 120), 1)
+  gate.setDivision(8)
+  assert.equal(gate.sample(150, 0.3, false, 120), 0)
+  assert.equal(gate.sample(250, 0.5, false, 120), 0.24)
+  gate.setDivision(1)
+  assert.equal(gate.sample(500, 1, true, 120), 0)
+  assert.equal(gate.sample(1000, 2, true, 120), 0)
+  assert.equal(gate.sample(1100, 0, true, 120), 1)
 })

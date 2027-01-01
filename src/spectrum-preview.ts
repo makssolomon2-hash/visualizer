@@ -1,13 +1,14 @@
 import { type AudioInput } from './audio-input.ts'
 import { findPeaks, floorDb, frequencyAt, highHz, logPosition, lowHz, type Peak } from './frequencies.ts'
 import { clamp } from './timing.ts'
+import { reactionFilter } from './reaction-filter.ts'
 
 const ticks = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
 const frequency = (hz: number) => Math.round(hz) + ' Hz'
 const cream = '#f7f0e8'
 const muted = '#a6a199'
 
-export function spectrumPreview(audio: AudioInput, measure: () => void) {
+export function spectrumPreview(audio: AudioInput, measure: () => void, changeRange: () => void) {
   const panel = document.getElementById('spectrumPanel')!
   const button = document.getElementById('spectrum')!
   const plot = document.querySelector<HTMLCanvasElement>('#spectrumPlot')!
@@ -15,11 +16,13 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
   const hint = document.getElementById('plotHint')!
   const output = document.getElementById('peak')!
   const ctx = plot.getContext('2d')!
+  const filter = reactionFilter(audio, plot, changeRange)
   let width = 0, height = 0
   let left = 0, right = 0, bottom = 0
   let live = new Float32Array(0), hold = new Float32Array(0)
   let bins = new Float32Array(0)
-  let step = 1
+  let columns = new Uint16Array(0)
+  let step = 0, firstBin = 0
   let peaks: Peak[] = []
   let preference: boolean | undefined
   let lastFrame = -Infinity, lastLabels = -Infinity
@@ -28,6 +31,18 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
   let fill: CanvasGradient
   const x = (hz: number) => left + logPosition(hz) * (right - left)
   const y = (db: number) => 12 + clamp(db / floorDb) * (bottom - 12)
+
+  function updateGradient() {
+    fill = ctx.createLinearGradient(0, 0, 0, bottom)
+    fill.addColorStop(0, accent)
+    fill.addColorStop(1, 'transparent')
+  }
+
+  function setAccent(color: string) {
+    if (accent === color) return
+    accent = color
+    if (width) updateGradient()
+  }
 
   function resize() {
     width = plot.clientWidth
@@ -42,17 +57,15 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
     bottom = height - 19
     live = new Float32Array(width).fill(floorDb)
     hold = new Float32Array(width).fill(floorDb)
-    accent = getComputedStyle(panel).getPropertyValue('--accent').trim()
-    fill = ctx.createLinearGradient(0, 0, 0, bottom)
-    fill.addColorStop(0, accent)
-    fill.addColorStop(1, 'transparent')
+    updateGradient()
+    step = 0
     lastLabels = -Infinity
     measure()
   }
 
   function setRoot(hz: number) {
     root = hz
-    hint.textContent = hz ? frequency(hz) + ' harmonics · Click the root to clear' : 'Click a peak to mark harmonics'
+    hint.textContent = hz ? frequency(hz) + ' harmonics · Click the root to clear' : 'Drag to filter · Click a peak for harmonics'
   }
 
   function refresh(reset = false) {
@@ -130,7 +143,7 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
   plot.onpointermove = event => { cursor = focusAt(event.offsetX) }
   plot.onpointerleave = () => { cursor = 0 }
   plot.onclick = event => {
-    if (!audio.live) return
+    if (!audio.live || filter.dragged) return
     const hz = focusAt(event.offsetX)
     setRoot(root && Math.abs(x(root) - x(hz)) < 12 ? 0 : hz)
   }
@@ -190,9 +203,21 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
     lastFrame = now
     grid()
     const analyser = audio.spectrumTap(true)
-    if (!analyser) return
-    if (bins.length !== analyser.frequencyBinCount) bins = new Float32Array(analyser.frequencyBinCount)
-    step = analyser.context.sampleRate / analyser.fftSize
+    if (!analyser) {
+      filter.draw(ctx, accent, left, right, bottom)
+      return
+    }
+    // The logarithmic projection only changes on resize or input format changes.
+    const spacing = analyser.context.sampleRate / analyser.fftSize
+    if (step !== spacing || bins.length !== analyser.frequencyBinCount) {
+      if (bins.length !== analyser.frequencyBinCount) bins = new Float32Array(analyser.frequencyBinCount)
+      step = spacing
+      firstBin = Math.max(1, Math.floor(lowHz / step))
+      columns = new Uint16Array(Math.min(bins.length, Math.ceil(highHz / step) + 1))
+      for (let i = firstBin; i < columns.length; i++) {
+        columns[i] = clamp(Math.round(x(i * step)), left, right)
+      }
+    }
     analyser.getFloatFrequencyData(bins)
     if (now - lastLabels > 140) {
       peaks = findPeaks(bins, step, right - left)
@@ -201,9 +226,8 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
     // Keep the strongest bin per pixel at the treble end. Interpolate sparse
     // bass bins on the log axis so narrow peaks don't fall through the grid.
     live.fill(-Infinity)
-    const end = Math.min(bins.length - 1, Math.ceil(highHz / step))
-    for (let i = Math.max(1, Math.floor(lowHz / step)); i <= end; i++) {
-      const col = clamp(Math.round(x(i * step)), left, right)
+    for (let i = firstBin; i < columns.length; i++) {
+      const col = columns[i]
       live[col] = Math.max(floorDb, live[col], bins[i])
     }
     let prior = left
@@ -218,7 +242,8 @@ export function spectrumPreview(audio: AudioInput, measure: () => void) {
     trace(hold, false)
     trace(live, true)
     markers()
+    filter.draw(ctx, accent, left, right, bottom)
   }
 
-  return { refresh, draw, resize, panel }
+  return { refresh, draw, setAccent, panel }
 }

@@ -6,12 +6,13 @@ const radii = [1, 0.691, 0.461, 0.294, 0.178]
 const strokes = [0.164, 0.174, 0.198, 0.239, 0.331]
 const rises = [0, 0.013, 0.021, 0.026, 0.029]
 const sine = (beats: number, period: number) => Math.sin(TAU * beats / period)
+const layerRatio = 0.613
+const layerStep = -Math.log(layerRatio)
 
 export type Scene = 'triangles' | 'rings' | 'hexagons' | 'bloom' | 'waves' | 'iris'
 
 export class Geometry {
-  // Two vec4 uniforms per instance. The last placement component is
-  // reserved for the angular width of a blade or a wave's band index.
+  // The last placement component holds a tunnel fade, blade width or wave index.
   readonly shape = new Float32Array(FRAME_LIMIT * 4)
   readonly placement = new Float32Array(FRAME_LIMIT * 4)
   count = 0
@@ -78,23 +79,28 @@ export class Geometry {
       this.frame(x, y, core, core, 0, 0)
     } else if (scene === 'hexagons') {
       this.sides = 6
-      // Exponential depth gives constant apparent speed. Index frames by
-      // absolute depth so the color and angle survive every wraparound.
+      // One layer passes every four beats. Start outside the viewport, then
+      // shrink by the same ratio all the way to the opening at the center.
       const travel = motion / 4
       const base = Math.floor(travel)
-      const unit = Math.min(height, width * 0.85)
-      const twist = 0.124 * sine(motion, 16) + 0.2 * mids
-      // Extend behind the control dock and off the edges of wide projections.
-      const far = Math.hypot(x, y) * 3
-      for (let i = base - 8; i < base + FRAME_LIMIT - 8; i++) {
+      const size = Math.min(height, width * 0.85) * 0.879
+      const outside = Math.floor(Math.log(Math.hypot(x, y) * 3 / size) / layerStep)
+      const first = base - clamp(outside, 0, FRAME_LIMIT - 7)
+      let r = size * Math.exp((travel - first) * layerStep)
+      // Keep the inner rim on its exponential path. Accents widen the
+      // stroke outwards, so kicks cannot make the whole tunnel jump back.
+      const accent = 0.0065 * throb + 0.0085 * bass + 0.003 * mids + 0.002 * kick
+      const turn = ((motion % 96) * TAU / 96 + spin) % TAU
+      const twist = 0.32 * sine(motion, 40)
+      for (let i = first; i <= base + 6; i++) {
         const depth = i - travel
-        const r = unit * 0.884 * Math.pow(0.613, depth) * expansion *
-          (1 - 0.015 * sine(depth, 4))
-        if (r > far) continue
-        if (depth >= 6) break
-        const emerge = clamp(6 - depth)
-        const angle = motion * TAU / 96 + spin + depth * twist
-        this.frame(x, y, r, r * (0.18 + mids * 0.046) * emerge, angle, Math.abs(i % 2))
+        // Bound the twist at both ends instead of amplifying it with depth.
+        const angle = turn + twist * Math.tanh(depth / 3)
+        this.frame(x, y, r * (1 + accent), r * (0.175 + accent), angle, i & 1)
+        // Fade in a solid outline rather than flickering at subpixel widths.
+        const t = clamp(depth - 5)
+        this.placement[this.count * 4 - 1] = t * t * (3 - 2 * t)
+        r *= layerRatio
       }
     } else if (scene === 'bloom') {
       // Two offset quartets of circles open and fold into a rosette.

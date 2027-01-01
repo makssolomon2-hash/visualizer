@@ -9,6 +9,7 @@ uniform vec4 shape[${FRAME_LIMIT}];
 uniform vec4 placement[${FRAME_LIMIT}];
 uniform vec3 primary;
 uniform vec3 secondary;
+uniform vec3 background;
 flat out vec3 ink;
 
 void main() {
@@ -41,6 +42,7 @@ void main() {
   }
   gl_Position = vec4((point / viewport * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
   ink = mix(primary, secondary, p.z);
+  if (profile == 0) ink = mix(ink, background, p.w);
 }`
 
 const fragment = `#version 300 es
@@ -70,7 +72,8 @@ function program(gl: WebGL2RenderingContext) {
   const loc = (name: string) => gl.getUniformLocation(result, name)
   return {
     viewport: loc('viewport'), sides: loc('sides'), shape: loc('shape[0]'),
-    placement: loc('placement[0]'), primary: loc('primary'), secondary: loc('secondary'), profile: loc('profile')
+    placement: loc('placement[0]'), primary: loc('primary'), secondary: loc('secondary'),
+    background: loc('background'), profile: loc('profile')
   }
 }
 
@@ -95,12 +98,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.clearColor(0, 0, 0, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
     },
-    draw(mesh: Geometry, ink: Float32Array, white: boolean) {
-      if (white) gl.clearColor(1, 1, 1, 1)
-      else gl.clearColor(9 / 255, 9 / 255, 8 / 255, 1)
+    draw(mesh: Geometry, ink: Float32Array, shade: number) {
+      const rg = (9 + 246 * shade) / 255
+      const blue = (8 + 247 * shade) / 255
+      gl.clearColor(rg, rg, blue, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.uniform3f(uniforms.background, rg, rg, blue)
       gl.uniform3fv(uniforms.primary, ink, 0, 3)
-      if (white) gl.uniform3f(uniforms.secondary, 9 / 255, 9 / 255, 8 / 255)
+      if (shade > 0.5) gl.uniform3f(uniforms.secondary, 9 / 255, 9 / 255, 8 / 255)
       else gl.uniform3fv(uniforms.secondary, ink, 3, 3)
       gl.uniform1i(uniforms.profile, mesh.profile)
       gl.uniform1f(uniforms.sides, mesh.sides)

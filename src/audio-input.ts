@@ -110,13 +110,26 @@ export class AudioInput {
   }
 
   get live() { return !!this.stream }
+  get lowHz() { return this.spectrum.lowHz }
+  get highHz() { return this.spectrum.highHz }
+
+  setRange(lowHz: number, highHz: number) {
+    this.spectrum.setRange(lowHz, highHz)
+    this.configureAnalysis()
+  }
+
+  private configureAnalysis() {
+    const size = this.spectrum.fftSize
+    if (this.analyser && this.analyser.fftSize !== size) this.analyser.fftSize = size
+    if (this.bins.length !== size / 2) this.bins = new Float32Array(size / 2)
+  }
 
   get name() {
     return this.stream ? sourceName(this.selected, this.stream) : ''
   }
 
   get analysisDelay() {
-    return this.context ? 500 * FFT_SIZE / this.context.sampleRate : 0
+    return this.context ? 500 * this.spectrum.fftSize / this.context.sampleRate : 0
   }
 
   // Keep the longer spectrum window out of the low-latency beat detector.
@@ -161,7 +174,6 @@ export class AudioInput {
       if (request !== this.request) return
       if (!audio || stream.getTracks().some(track => track.readyState === 'ended')) throw new Error('Capture ended')
       const analyser = context.createAnalyser()
-      analyser.fftSize = FFT_SIZE
       analyser.smoothingTimeConstant = 0
       const source = context.createMediaStreamSource(new MediaStream([audio]))
       source.connect(analyser) // Analysis only. Never feed audio to the speakers.
@@ -171,7 +183,8 @@ export class AudioInput {
       this.stream = stream
       this.source = source
       this.analyser = analyser
-      this.spectrum = new Spectrum(context.sampleRate)
+      this.spectrum = new Spectrum(context.sampleRate, this.lowHz, this.highHz)
+      this.configureAnalysis()
       this.selected = input
       this.pending = false
       stream.getVideoTracks()[0]?.addEventListener('capturehandlechange', () => {
