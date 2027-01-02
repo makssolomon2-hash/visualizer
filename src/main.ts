@@ -9,7 +9,8 @@ import { lightingControls } from './lighting.ts'
 import { BeatTracker } from './tracker.ts'
 import { Projector } from './projector.ts'
 import { palettes } from './palettes.ts'
-import { CueDeck, type Look, type Boundary } from './cues.ts'
+import { CueDeck, type Look, type Boundary, type Overlay } from './cues.ts'
+import { createCats, catNames } from './cats.ts'
 import { SceneCycle } from './scene-cycle.ts'
 
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T
@@ -23,6 +24,8 @@ const reaction = byId<HTMLInputElement>('react')
 const meter = document.querySelectorAll('.meter i')
 const scenes = [...document.querySelectorAll<HTMLButtonElement>('[data-scene]')]
 const cycle = new SceneCycle()
+const cats = createCats(notify)
+const catButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-overlay]')]
 const cycleButton = byId('cycle')
 const cycleTime = byId<HTMLSelectElement>('cycleTime')
 const clock = new BeatClock(performance.now())
@@ -63,6 +66,19 @@ function choose(button: HTMLButtonElement, preview = false, automatic = false) {
   reflectLooks()
 }
 scenes.forEach(button => button.onclick = event => choose(button, event.shiftKey))
+
+function toggleCat(id: NonNullable<Overlay>, preview: boolean) {
+  if (preview) deck.begin()
+  deck.selectOverlay(deck.selected.overlay === id ? null : id)
+  reflectLooks()
+}
+for (const button of catButtons) {
+  button.onclick = event => toggleCat(button.dataset.overlay as NonNullable<Overlay>, event.shiftKey)
+}
+
+function syncCats() {
+  cats.sync(deck.live.overlay, deck.preview?.overlay ?? null, playback.motion && !playback.paused)
+}
 
 function stepScene(direction: number, automatic = false) {
   const index = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
@@ -288,6 +304,7 @@ function changePlayback(control: 'pause' | 'motion' | 'pulse' | 'flash') {
   if (control === 'motion') playback.motion = !playback.motion
   if (control === 'pulse') playback.togglePulse()
   if (control === 'flash') playback.flash.enabled = !playback.flash.enabled
+  syncCats()
   lighting.block(playback.paused || projector.blackedOut)
 
   // A queued take waits for the next musical boundary after resuming.
@@ -312,7 +329,8 @@ function sceneName(look: Look) {
 }
 
 function describe(look: Look) {
-  return sceneName(look) + ' · ' + palettes[look.palette.index].name
+  return sceneName(look) + ' · ' + palettes[look.palette.index].name +
+    (look.overlay ? ' + ' + catNames[look.overlay] : '')
 }
 
 // With a projector the laptop previews full-size, with a small live monitor.
@@ -320,6 +338,8 @@ function describe(look: Look) {
 function reflectLooks() {
   const projecting = projector.active
   const { preview, selected, live } = deck
+  syncCats()
+  catButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.overlay === selected.overlay)))
   canvas.setAttribute('aria-label', 'Animated ' + sceneName(projecting ? selected : live))
   scenes.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.scene === selected.scene)))
   showPalette()
@@ -511,6 +531,8 @@ document.addEventListener('keydown', event => {
       toggleCue()
       break
     case 'g': take(); break
+    case 'i': toggleCat('scuba', event.shiftKey); break
+    case 'o': toggleCat('dance', event.shiftKey); break
     case 'd': cycleButton.click(); break
     case 'v': byId('spectrum').click(); break
     case 'w': lighting.white.click(); break
@@ -570,6 +592,7 @@ const projector = new Projector(() => {
 }, notify)
 output.onclick = () => projector.open()
 window.addEventListener('pagehide', () => {
+  cats.sync(null, null, false)
   sources.close()
   audio.stop()
   projector.close()
@@ -622,22 +645,23 @@ function render() {
   playback.update(live)
   if (preview) playback.update(preview)
   const shade = lighting.background(now, beat, down, clock.bpm)
-  projector.draw(live, playback, shade)
+  projector.draw(live, playback, shade, cats.clip(live.overlay))
   if (!renderer || document.hidden) return
   const projecting = projector.active
   const stage = projecting && preview ? preview : live
   if (!projecting && projector.blackedOut) renderer.blackout()
   else {
-    playback.compose(mesh, stage, width, Math.max(1, height - inset - topInset))
+    const area = Math.max(1, height - inset - topInset)
+    playback.compose(mesh, stage, width, area)
     if (topInset > 0.1) {
       for (let i = 1; i < mesh.count * 4; i += 4) mesh.placement[i] += topInset
     }
-    renderer.draw(mesh, stage.palette.ink, shade)
+    renderer.draw(mesh, stage.palette.ink, shade, cats.clip(stage.overlay), topInset, area)
   }
   if (preview && miniRenderer && !hidden) {
     const mini = projecting ? live : preview
     playback.compose(mesh, mini, 224, 126)
-    miniRenderer.draw(mesh, mini.palette.ink, shade)
+    miniRenderer.draw(mesh, mini.palette.ink, shade, cats.clip(mini.overlay))
   }
 
   // Sustained slow frames (e.g. a software GPU driving a projector) reduce

@@ -102,6 +102,14 @@ Full background reversals are limited to one every 460 ms at most. Faster patter
 
 **Flashing light warning.** The background strobe changes the entire projected image. Leave it off for audiences sensitive to flashing lights. See [W3C guidance on flashing content](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
 
+## Put a cat over the visuals
+
+Click **Scuba** or press **I** for the dancing kitten. Click **Dance** or press **O** for the rolling cat. Use the same control again to clear the overlay, or choose the other cat to switch. Both start off. One cat can play at a time over any of the ten scenes, including during automatic scene changes.
+
+Use **Shift + I** or **Shift + O** to try a cat privately. Press **G** to go live, **Enter** to take it on the next beat, or **Shift + Enter** to wait for the next bar. **Esc** cancels the preview. If a cat is already live, cue its own key to preview removing it.
+
+The clips loop at their original speed. **Pause** or turning off **Motion** freezes the video. **Blackout** hides it with the scene. The clips contain no sound and leave the DJ input alone. Both are embedded in the portable HTML, so it works without the source videos.
+
 ## Cue a change from the laptop
 
 **Cue** lets you try scenes and colors without changing what the audience sees. Press **Q** to start a preview. Press **Q** again to cancel it. Keep the controller window focused. Press **?** or click the keyboard icon to see the shortcuts. Outside Cue, the ten number keys switch scenes immediately.
@@ -158,6 +166,7 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | ? | Show or close the shortcut guide. |
 | 1–9, 0 | Select a scene directly. |
 | Page Up / Page Down | Previous or next scene. |
+| I / O | Toggle Scuba or Dance over the selected scene. Add Shift for a private preview. |
 | D | Start or stop timed scene changes. |
 | Q / Shift + number | Toggle Cue or load a specific scene into preview. |
 | C / Shift + C | Next or previous palette. |
@@ -202,6 +211,7 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/lighting.ts` handles white mode and the synced or momentary background strobe.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
+- `src/cats.ts` shares a muted decoder per clip across both windows and the cue monitor. Each H.264 file in `src/media/` packs premultiplied color above an opacity mask. The renderer composites them in a second WebGL pass only while a cat is visible.
 - `src/scene-cycle.ts` schedules scene changes by elapsed time or musical bars.
 - `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.
 - `src/source-menu.ts` and `src/audio-input.ts` select and capture a microphone, shared audio or a specific mixer input. Hiding controls leaves capture active.

@@ -2,9 +2,11 @@ import type { Scene } from './geometry.ts'
 import { Palette } from './palettes.ts'
 
 export type Boundary = 'beat' | 'bar'
+export type Overlay = 'scuba' | 'dance' | null
 
 export class Look {
   scene: Scene
+  overlay: Overlay = null
   palette = new Palette()
   start = 0
   spin = 0
@@ -15,6 +17,7 @@ export class Look {
 
   copy() {
     const look = new Look(this.scene)
+    look.overlay = this.overlay
     look.palette = this.palette.copy()
     look.start = this.start
     look.spin = this.spin
@@ -64,6 +67,12 @@ export class CueDeck {
   selectPalette(index: number, now: number, immediate = false) {
     this.disarm()
     this.selected.palette.select(index, now, immediate)
+  }
+
+  selectOverlay(value: Overlay) {
+    if (this.selected.overlay === value) return
+    this.disarm()
+    this.selected.overlay = value
   }
 
   cancel() {

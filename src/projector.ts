@@ -2,6 +2,7 @@ import { Geometry } from './geometry.ts'
 import type { Look } from './cues.ts'
 import type { Playback } from './playback.ts'
 import { createRenderer } from './renderer.ts'
+import type { CatClip } from './cats.ts'
 
 // The popup inherits the controller's origin, including in the portable file.
 // Only a canvas is created in it. The controller owns the audio input and clock.
@@ -116,10 +117,10 @@ export class Projector {
     }
   }
 
-  draw(look: Look, playback: Playback, shade: number) {
+  draw(look: Look, playback: Playback, shade: number, clip?: CatClip) {
     if (!this.renderer || this.driver === window) return
     if (this.blackedOut) return this.renderer.blackout()
     playback.compose(this.mesh, look, this.width, this.height)
-    this.renderer.draw(this.mesh, look.palette.ink, shade)
+    this.renderer.draw(this.mesh, look.palette.ink, shade, clip)
   }
 }

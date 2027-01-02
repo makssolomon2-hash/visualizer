@@ -1,4 +1,5 @@
 import { FRAME_LIMIT, type Geometry } from './geometry.ts'
+import type { CatClip } from './cats.ts'
 import { knotGLSL } from './knot.ts'
 import { prismGLSL } from './prism.ts'
 import { dunesGLSL } from './dunes.ts'
@@ -80,7 +81,7 @@ out vec4 color;
 void main() { color = vec4(ink, 1.0); }
 `
 
-function program(gl: WebGL2RenderingContext) {
+function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const result = gl.createProgram()!
   function attach(kind: number, source: string) {
     const shader = gl.createShader(kind)!
@@ -97,11 +98,65 @@ function program(gl: WebGL2RenderingContext) {
     throw new Error([gl.getProgramInfoLog(result), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].join(' '))
   }
   gl.useProgram(result)
+  return result
+}
+
+function sceneProgram(gl: WebGL2RenderingContext) {
+  const result = program(gl, vertex, fragment)
   const loc = (name: string) => gl.getUniformLocation(result, name)
   return {
+    result,
     viewport: loc('viewport'), sides: loc('sides'), shape: loc('shape[0]'),
     placement: loc('placement[0]'), primary: loc('primary'), secondary: loc('secondary'),
     background: loc('background'), profile: loc('profile')
+  }
+}
+
+// The upper square of each silent video is premultiplied color and the
+// lower square is its matte. Packing them in one frame prevents drift.
+function catPass(gl: WebGL2RenderingContext) {
+  const layer = program(gl, `#version 300 es
+    uniform vec3 bounds;
+    out vec2 uv;
+    void main() {
+      uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+      vec2 pos = (uv - 0.5) * vec2(2.0, -2.0) * bounds.xy;
+      gl_Position = vec4(pos.x, pos.y + bounds.z, 0.0, 1.0);
+    }`, `#version 300 es
+    precision highp float;
+    uniform sampler2D frame;
+    in vec2 uv;
+    out vec4 color;
+    void main() {
+      vec2 tc = vec2(uv.x, clamp(uv.y, 0.001, 0.999) * 0.5);
+      float mask = texture(frame, tc + vec2(0, 0.5)).r;
+      float alpha = clamp((mask - 0.024) / 0.952, 0.0, 1.0);
+      vec3 rgb = texture(frame, tc).rgb;
+      color = vec4(min(rgb, vec3(alpha)), alpha);
+    }`)
+  const bounds = gl.getUniformLocation(layer, 'bounds')
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  let lastVideo: HTMLVideoElement | undefined
+  let lastFrame = -1
+  return (clip: CatClip, width: number, height: number, top: number, area: number) => {
+    const video = clip.video
+    gl.useProgram(layer)
+    const frame = video.getVideoPlaybackQuality?.().totalVideoFrames || Math.floor(video.currentTime * 30)
+    if (video !== lastVideo || frame !== lastFrame) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video)
+      lastFrame = frame
+      lastVideo = video
+    }
+    const size = clip.scale * Math.min(width, area)
+    gl.uniform3f(bounds, size / width, size / height, 1 - (2 * top + area) / height)
+    gl.enable(gl.BLEND)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    gl.disable(gl.BLEND)
   }
 }
 
@@ -110,11 +165,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     antialias: true, alpha: false, depth: true, stencil: false, preserveDrawingBuffer: false
   })
   if (!gl) throw new Error('WebGL2 is unavailable. Enable graphics acceleration or try another browser.')
-  const uniforms = program(gl)
+  const uniforms = sceneProgram(gl)
+  let drawCat: ReturnType<typeof catPass> | undefined
+  let width = 1, height = 1
   gl.disable(gl.DITHER)
   let depth = false
   return {
     resize(w: number, h: number, scale: number) {
+      width = w
+      height = h
       // Cap supersampling on very large displays. All coordinates stay in CSS pixels.
       const ratio = Math.min(canvas.ownerDocument.defaultView?.devicePixelRatio || 1,
         2, Math.sqrt(5_000_000 / (w * h))) * scale
@@ -127,7 +186,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.clearColor(0, 0, 0, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
     },
-    draw(mesh: Geometry, ink: Float32Array, shade: number) {
+    draw(mesh: Geometry, ink: Float32Array, shade: number, clip?: CatClip, top = 0, area = height) {
       const rg = (9 + 246 * shade) / 255
       const blue = (8 + 247 * shade) / 255
       const spatial = mesh.profile === 3 || mesh.profile === 4
@@ -147,6 +206,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform4fv(uniforms.shape, mesh.shape, 0, mesh.count * 4)
       gl.uniform4fv(uniforms.placement, mesh.placement, 0, mesh.count * 4)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (mesh.sides + 1) * 2, mesh.count)
+      if (clip && clip.video.readyState >= 2 && !clip.video.error) {
+        drawCat ??= catPass(gl)
+        if (depth) gl.disable(gl.DEPTH_TEST)
+        drawCat(clip, width, height, top, area)
+        if (depth) gl.enable(gl.DEPTH_TEST)
+        gl.useProgram(uniforms.result)
+      }
     }
   }
 }

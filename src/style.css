@@ -313,7 +313,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 .on, [aria-pressed=true] .off { display: none }
 [aria-pressed=true] .on { display: inline }
 #dock .actions { gap: 4px }
-.playback, .lighting, .cycle {
+.playback, .lighting, .cycle, .cats {
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -321,7 +321,7 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
   background: var(--black);
   margin-right: 8px;
 }
-:is(.playback, .lighting, .cycle) button {
+:is(.playback, .lighting, .cycle, .cats) button {
   width: 47px;
   height: 40px;
   border-radius: 8px;
@@ -332,6 +332,9 @@ input[type=range]:active::-webkit-slider-thumb { background: var(--cream) }
 }
 .lighting, .cycle { margin: 0 0 0 8px; justify-content: space-evenly; align-items: center }
 .lighting button { width: 52px }
+.cats { margin: 0 }
+.cats svg { width: 19px; height: 19px }
+.cats button[aria-pressed=true] { color: var(--black); background: var(--accent) }
 .cycle { grid-area: cycle }
 select {
   cursor: pointer;
@@ -446,7 +449,7 @@ body:has(#blackout:not([hidden])) #notice { margin-top: 42px }
   border-top-right-radius: 5px;
   text-transform: uppercase;
 }
-#lookStatus { width: 214px; font-size: 13px; white-space: nowrap }
+#lookStatus { width: 266px; font-size: 13px; white-space: nowrap }
 #lookStatus div { display: flex; align-items: center; line-height: 1.9 }
 #lookStatus strong {
   width: 42px;
@@ -496,7 +499,9 @@ kbd {
 @media (max-width: 790px) {
   #cueBar:not([hidden]) { width: min(94vw, 372px); flex-wrap: wrap; gap: 8px; padding: 8px }
   .monitor { width: 82px; height: 46px }
-  #lookStatus { width: 182px; font-size: 11px }
+  #lookStatus { width: 208px; font-size: 11px; white-space: normal }
+  #lookStatus strong { flex: none }
+  #lookStatus div { line-height: 1.4 }
   #lookStatus strong { width: 35px }
   .takes { gap: 4px }
   .takes .key { padding: 0 8px; height: 36px; font-size: 12px }
@@ -508,7 +513,7 @@ kbd {
   .keyGroups { grid-template-columns: 1fr }
 }
 
-@media (max-width: 2639px) {
+@media (max-width: 2799px) {
   :root { --gap: 14px; --space: 16px }
   .key { padding: 0 10px }
   .scenes button { width: 36px; min-width: 36px }
@@ -578,6 +583,8 @@ kbd {
   .playback { padding: 2px; gap: 1px }
   .playback button { width: 36px; height: 36px; min-width: 30px }
   .playback span { display: none }
+  .cats button { width: 32px; min-width: 29px; height: 36px }
+  .cats span { display: none }
   #auto { width: 70px; font-size: 12px; padding: 0 2px; white-space: nowrap }
   #dock .actions { gap: 1px }
   #cue { min-width: 40px; padding: 0 7px }
@@ -647,6 +654,16 @@ kbd {
 @media (max-height: 530px) and (min-width: 600px) and (max-width: 680px) {
   #source { width: 74px }
   #dock .actions > button { width: 36px }
+  .playback span { display: none }
+  .playback button { width: 36px; padding: 0 }
+}
+@media (max-width: 599px), (min-height: 531px) and (max-width: 849px) {
+  #dock .actions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px }
+  #dock .actions > button { justify-self: center }
+  .playback { grid-column: span 4 }
+  .cats { grid-column: span 2; padding: 2px }
+  #dock .actions div button { width: auto; flex: 1; height: 35px; font-size: 10px; gap: 2px }
+  .actions div button span { display: inline }
 }
 @media (max-width: 360px) {
   #dock { padding-inline: 8px }
@@ -666,4 +683,8 @@ kbd {
   #dock { gap: 1px; padding-block: 3px }
   #spectrumPanel { bottom: calc(100% + 4px); padding-block: 0 4px }
   #spectrumPlot { height: 64px }
+  #dock .actions div button, #dock .actions > button { height: 26px }
+  #dock .actions div button span { display: none }
+  #dock .actions { row-gap: 0 }
+  #dock .scenes button { height: 29px }
 }

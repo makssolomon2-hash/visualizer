@@ -227,7 +227,19 @@
             <span>Flash</span>
           </button>
         </div>
-        <button id="cue" class="key" title="Preview a scene and palette (Q)" aria-pressed="false">Cue</button>
+        <div class="cats" role="group" aria-label="Cat overlays">
+          <button data-overlay="scuba" aria-label="Scuba cat" aria-pressed="false" title="Scuba cat (I) · Shift to cue">
+            <svg viewBox="0 0 24 24"><path d="M4 10V3l5 3a12 12 0 0 1 6 0l5-3v7c4 7-1 11-8 11S0 17 4 10Z"/>
+              <path d="M7.5 12v1m9-1v1m-6 3H13l-1 1Zm-5.8 0L1 15m17.8 1 4.2-1"/></svg>
+            <span>Scuba</span>
+          </button>
+          <button data-overlay="dance" aria-label="Dancing cat" aria-pressed="false" title="Dancing cat (O) · Shift to cue">
+            <svg viewBox="0 0 24 24"><path d="m3 13-1-6 5 3 4-1 3-4 1 7c3 5-1 9-6 9s-9-3-6-8Z"/>
+              <path d="m5 15 1.5-1 1.3.8m2.2-.3 1.2-1.3 1.7.7M20 9V2l3 2"/><circle cx="18.5" cy="9" r="1.5"/></svg>
+            <span>Dance</span>
+          </button>
+        </div>
+        <button id="cue" class="key" title="Preview a scene, color and cat overlay (Q)" aria-pressed="false">Cue</button>
         <button id="output" title="Open visuals-only window (P)" aria-label="Projector output" aria-pressed="false">
           <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
           <span>Output</span>
@@ -265,6 +277,8 @@
           <ul>
             <li>Start or cancel preview <kbd>Q</kbd></li>
             <li>Preview scene <kbd>Shift + number</kbd></li>
+            <li>Scuba / Dance cat <kbd>I / O</kbd></li>
+            <li>Preview cat toggle <kbd>Shift + I / O</kbd></li>
             <li>Take now <kbd>G</kbd></li>
             <li>Take next beat <kbd>Enter</kbd></li>
             <li>Take next bar <kbd>Shift + Enter</kbd></li>

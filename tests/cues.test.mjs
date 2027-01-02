@@ -3,6 +3,60 @@ import assert from 'node:assert/strict'
 import { CueDeck } from '../src/cues.ts'
 import { BeatClock } from '../src/timing.ts'
 
+test('a live overlay stays in place through scene cycling and palette changes', () => {
+  const deck = new CueDeck('hexagons')
+  assert.equal(deck.live.overlay, null)
+  deck.selectOverlay('scuba')
+  for (const scene of ['triangles', 'knot', 'prism', 'dunes', 'kaleidoscope', 'hexagons']) {
+    deck.selectScene(scene, 8)
+    assert.equal(deck.live.overlay, 'scuba')
+  }
+  deck.selectPalette(2, 100)
+  assert.equal(deck.live.overlay, 'scuba')
+  deck.selectOverlay(null)
+  assert.equal(deck.live.overlay, null)
+  assert.equal(deck.live.scene, 'hexagons')
+  assert.equal(deck.live.palette.index, 2)
+})
+
+test('preview inherits the live overlay and keeps edits private until taken', () => {
+  const deck = new CueDeck('waves')
+  deck.selectOverlay('dance')
+  deck.begin()
+  assert.equal(deck.selected.overlay, 'dance')
+  deck.selectOverlay('scuba')
+  assert.equal(deck.live.overlay, 'dance')
+  deck.queue('beat', 1)
+  deck.cancel()
+  assert.equal(deck.advance(2), false)
+  assert.equal(deck.selected.overlay, 'dance')
+  deck.begin()
+  deck.selectOverlay(null)
+  assert.equal(deck.live.overlay, 'dance')
+  assert.equal(deck.take(), true)
+  assert.equal(deck.live.overlay, null)
+})
+
+test('changing the queued overlay disarms the take and reselecting it preserves the bar cue', () => {
+  const deck = new CueDeck('rings')
+  deck.begin()
+  deck.selectOverlay('scuba')
+  deck.queue('beat', 1)
+  deck.selectOverlay('dance')
+  assert.equal(deck.queued, null)
+  assert.equal(deck.advance(2), false)
+  deck.selectScene('iris', 2)
+  deck.selectPalette(4, 200)
+  deck.queue('bar', 2)
+  deck.selectOverlay('dance')
+  assert.equal(deck.advance(3.9), false)
+  assert.equal(deck.live.overlay, null)
+  assert.equal(deck.advance(4), true)
+  assert.equal(deck.live.overlay, 'dance')
+  assert.equal(deck.live.scene, 'iris')
+  assert.equal(deck.live.palette.index, 4)
+})
+
 test('private changes never interrupt the live scene, spin or palette', () => {
   const deck = new CueDeck('hexagons')
   deck.live.update(0, 0.4, 0, 0)
