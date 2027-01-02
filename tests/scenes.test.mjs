@@ -46,6 +46,23 @@ test('new scenes use bounded geometry through a long set and switching views pre
   }
 })
 
+test('long-running scenes keep sub-frame rotation and all wave harmonics across a phase wrap', () => {
+  const mesh = new Geometry()
+  for (const scene of ['triangles', 'rings', 'iris', 'waves']) {
+    const phaseAt = t => {
+      mesh.compose(scene, 1920, 1080, t, t, 0, 0, 0, 0)
+      return mesh.shape[2]
+    }
+    const t = 48 * 25000
+    const before = phaseAt(t - 0.001), after = phaseAt(t + 0.001)
+    assert.notEqual(before, after, scene)
+    for (const rate of scene === 'waves' ? [1, 0.75, 0.5] : [1]) {
+      assert.ok(Math.abs(Math.sin(rate * (after - before))) < 0.002, scene)
+      assert.ok(Math.cos(rate * (after - before)) > 0.99999, scene)
+    }
+  }
+})
+
 test('the shader switches back to regular polygons and keeps the iris open', () => {
   const mesh = new Geometry()
   for (let i = 0; i < 160; i++) {

@@ -35,8 +35,11 @@ test('pause holds travel, spin, beat, input and a palette transition without acc
   assert.equal(player.time, 160)
 })
 
-test('pulse off removes timed and audio-driven accents in all six scenes while travel continues', () => {
-  for (const scene of ['hexagons', 'triangles', 'rings', 'bloom', 'waves', 'iris']) {
+const scenes = ['hexagons', 'triangles', 'rings', 'bloom', 'waves', 'iris',
+  'knot', 'prism', 'dunes', 'kaleidoscope']
+
+test('pulse off removes timed and audio-driven accents in all scenes while travel continues', () => {
+  for (const scene of scenes) {
     const player = new Playback()
     const { live } = new CueDeck(scene)
     player.flash.enabled = true
@@ -48,6 +51,47 @@ test('pulse off removes timed and audio-driven accents in all six scenes while t
     player.togglePulse()
     assert.equal(player.flash.enabled, false)
   }
+})
+
+test('every scene eases a kick in over several frames, independent of display refresh', () => {
+  const kick = { ...silence, kick: true, pulse: 1 }
+  for (const scene of scenes) {
+    // Hold travel and phase fixed to isolate the kick from the BPM pulse.
+    const render = (hz, frames, input) => {
+      const player = new Playback()
+      const { live } = new CueDeck(scene)
+      player.motion = false
+      for (let i = 0; i <= frames; i++) {
+        player.advance(i * 1000 / hz, 0, 0, false, i ? input : silence, 1)
+      }
+      return draw(player, live).shape
+    }
+    const base = render(60, 1, silence)
+    const onset = render(60, 1, kick)
+    const held = render(60, 6, kick)
+    assert.deepEqual(held, render(120, 12, kick), scene + ' at 100ms')
+    const change = values => Math.max(...values.map((value, i) => Math.abs(value - base[i])))
+    assert.ok(change(onset) > 0 && change(onset) < change(held) * 0.15, scene)
+  }
+})
+
+test('a small tempo tracker correction eases into a locked pulse without changing travel', () => {
+  const player = new Playback()
+  const { live } = new CueDeck('rings')
+  player.motion = false
+  const radius = (t, beat) => {
+    player.advance(t, t / 500, beat, false, silence, 1)
+    return draw(player, live).shape[0]
+  }
+  const base = radius(125, 0.25)
+  const correction = radius(125, 0.33)
+  assert.equal(correction, base)
+  for (let i = 1; i < 30; i++) radius(125 + i * 500 / 30, 0.33 + i / 30)
+  const locked = radius(625, 1.33)
+  const mesh = new Geometry()
+  mesh.compose('rings', 1280, 720, 0, 1.33, 0, 0, 0, 0)
+  assert.ok(Math.abs(locked - mesh.shape[0]) < 0.01)
+  assert.equal(player.position, 0)
 })
 
 test('motion off locks rotation and travel, including midrange spin, and still pulses without input', () => {

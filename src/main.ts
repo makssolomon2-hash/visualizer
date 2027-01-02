@@ -574,6 +574,7 @@ let resolution = 1
 let elapsed = 0
 let frames = 0
 let driver: Window = window
+let frameOffset = 0
 
 const projector = new Projector(() => {
   reflectLooks()
@@ -582,6 +583,7 @@ const projector = new Projector(() => {
   if (driver === projector.driver) return
   if (!driver.closed) driver.cancelAnimationFrame(animationFrame)
   driver = projector.driver
+  frameOffset = driver.performance.timeOrigin - performance.timeOrigin
   animationFrame = driver.requestAnimationFrame(render)
 }, notify)
 output.onclick = () => projector.open()
@@ -604,10 +606,11 @@ function resize() {
 window.addEventListener('resize', resize)
 new ResizeObserver(measure).observe(panel)
 
-function render() {
-  // Both screens use the controller's time origin, regardless of which
-  // window owns the current animation callback.
-  const now = performance.now()
+function render(timestamp: number) {
+  // Sample at the display's frame boundary. JS callback latency varies even
+  // when the display is perfectly regular. Translate popup timestamps to
+  // the controller's clock so switching drivers cannot restart a beat.
+  const now = Math.max(lastTime, timestamp + frameOffset)
   animationFrame = driver.requestAnimationFrame(render)
   const delta = now - lastTime
   const dt = Math.min(0.1, Math.max(0, delta / 1000))
@@ -639,6 +642,21 @@ function render() {
   playback.update(live)
   if (preview) playback.update(preview)
   const shade = lighting.background(now, beat, down, clock.bpm)
+  // Resizing clears a WebGL canvas. Adjust before drawing so the audience
+  // never gets a blank frame when the backing resolution changes.
+  if (delta > 0 && delta < 120) {
+    elapsed += delta
+    frames++
+    if (elapsed > 2500) {
+      if (elapsed / frames > 20.5 && resolution > 0.64 &&
+          (canvas.width * canvas.height > 680000 || projector.active)) {
+        resolution = Math.max(0.64, resolution * 0.83)
+        renderer?.resize(width, height, resolution)
+        projector.setResolution(resolution)
+      }
+      elapsed = frames = 0
+    }
+  }
   projector.draw(live, playback, shade, cats.clip(live.overlay))
   if (!renderer || document.hidden) return
   const projecting = projector.active
@@ -656,20 +674,6 @@ function render() {
     const mini = projecting ? live : preview
     playback.compose(mesh, mini, 224, 126)
     miniRenderer.draw(mesh, mini.palette.ink, shade, cats.clip(mini.overlay))
-  }
-
-  // Sustained slow frames (e.g. a software GPU driving a projector) reduce
-  // backing resolution only. Timing and stroke widths are unaffected.
-  if (delta > 0 && delta < 120) {
-    elapsed += delta
-    frames++
-    if (elapsed > 2500) {
-      if (elapsed / frames > 20.5 && resolution > 0.64 && canvas.width * canvas.height > 680000) {
-        resolution = Math.max(0.64, resolution * 0.83)
-        renderer.resize(width, height, resolution)
-      }
-      elapsed = frames = 0
-    }
   }
 }
 

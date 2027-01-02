@@ -13,6 +13,7 @@ export class Projector {
   private mesh = new Geometry()
   private width = 1
   private height = 1
+  private resolution = 1
   private changed: () => void
   private notify: (message: string) => void
 
@@ -23,6 +24,11 @@ export class Projector {
 
   get active() {
     return Boolean(this.screen && !this.screen.closed)
+  }
+
+  setResolution(scale: number) {
+    this.resolution = scale
+    this.renderer?.resize(this.width, this.height, scale)
   }
 
   // A covered or minimized controller can have its animation frames paused.
@@ -56,7 +62,7 @@ export class Projector {
       if (this.screen !== screen) return
       this.width = Math.max(1, screen.innerWidth)
       this.height = Math.max(1, screen.innerHeight)
-      this.renderer?.resize(this.width, this.height, 1)
+      this.renderer?.resize(this.width, this.height, this.resolution)
     }
     const restore = () => {
       if (this.screen !== screen) return

@@ -148,7 +148,7 @@ Choosing a scene manually restarts its timer. Pause and Blackout suspend the cou
 
 | Key | Scene | Motion |
 | --- | --- | --- |
-| 1 | Hexagon tunnel | A new ring emerges every four beats. Kicks widen the outlines as the rings expand. |
+| 1 | Hexagon tunnel | A ring emerges every four beats. Each outline swells on the beat while its inner edge expands steadily. |
 | 2 | Triangle vortex | Five nested triangles turn and expand. |
 | 3 | Orbital rings | Open rings rotate in opposite directions around a pulsing core. |
 | 4 | Bloom | Eight overlapping circles form a rotating flower that opens with the bass. |
@@ -207,9 +207,9 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/geometry.ts` defines the layers and their motion in beat units.
 - `src/knot.ts`, `src/prism.ts`, `src/dunes.ts` and `src/kaleidoscope.ts` pair each scene's beat and audio controls with its vertex shader. Knot and Prism use depth testing for overlapping surfaces.
 - `src/palettes.ts` blends color pairs and applies audio brightness and flash accents once per frame for both displays.
-- `src/renderer.ts` generates paired vertices in a WebGL2 vertex shader. One instanced triangle strip draw renders a scene. The canvas adapts to sustained low frame rates.
+- `src/renderer.ts` generates paired vertices in a WebGL2 vertex shader. One instanced triangle strip draw renders a scene. The controller and output share the display frame timestamp and can reduce render resolution during sustained slowdowns.
 - `src/timing.ts` provides the tempo clock, tap estimator and flash rate limit.
-- `src/playback.ts` controls pause, motion and pulses while the beat clock continues to run.
+- `src/playback.ts` smooths visual reactions in milliseconds across all ten scenes. Kick detection, cue timing and the cats follow the original beat clock.
 - `src/lighting.ts` handles white mode and the synced or momentary background strobe.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.

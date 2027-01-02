@@ -9,7 +9,7 @@ export function composeKaleidoscope(mesh: Geometry, width: number, height: numbe
   mesh.profile = 6
   mesh.count = 24
   mesh.sides = 64
-  const turn = tau * (motion % 64) / 64 + spin % tau
+  const turn = tau * (motion % 64) / 64 + (spin * 0.46) % tau
   const phase = tau * (motion % 16) / 16
   const unit = Math.min(width, height)
   const size = unit * (1 + 0.013 * throb + 0.039 * bass + 0.009 * kick)

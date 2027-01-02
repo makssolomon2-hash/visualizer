@@ -32,7 +32,8 @@ export class Geometry {
     const j = this.count++ * 4
     this.shape[j] = r
     this.shape[j + 1] = r - thickness
-    this.shape[j + 2] = angle
+    // Keep angles small before the Float32 upload, including on long sets.
+    this.shape[j + 2] = angle % TAU
     this.shape[j + 3] = sweep
     this.placement[j] = x
     this.placement[j + 1] = y
@@ -46,9 +47,10 @@ export class Geometry {
     this.profile = 0
     const x = width / 2
     const y = height / 2
-    // Rounded attack, longer release, always driven by the selected BPM.
-    const throb = beat === null ? 0 : Math.pow(0.5 + 0.5 * Math.cos(TAU * (beat % 1 - 0.065)), 5)
-    const expansion = 1 + 0.023 * (throb - 0.75) + 0.074 * bass + 0.051 * kick
+    // A full cosine cycle gives the stroke time to change direction even
+    // at 220 BPM. The maximum is on the beat and the minimum halfway through.
+    const throb = beat === null ? 0 : 0.5 + 0.5 * Math.cos(TAU * (beat % 1))
+    const expansion = 1 + 0.018 * (throb - 0.83) + 0.064 * bass + 0.043 * kick
 
     if (scene === 'triangles') {
       this.sides = 3
@@ -88,24 +90,27 @@ export class Geometry {
       this.frame(x, y, core, core, 0, 0)
     } else if (scene === 'hexagons') {
       this.sides = 6
-      // One layer passes every four beats. Start outside the viewport, then
-      // shrink by the same ratio all the way to the opening at the center.
+      // One layer passes every four beats. Generate the frames from the
+      // outside in, keeping each one's identity as it grows past the camera.
       const travel = motion / 4
       const base = Math.floor(travel)
       const size = Math.min(height, width * 0.85) * 0.879
       const outside = Math.floor(Math.log(Math.hypot(x, y) * 3 / size) / layerStep)
       const first = base - clamp(outside, 0, FRAME_LIMIT - 7)
       let r = size * Math.exp((travel - first) * layerStep)
-      // Keep the inner rim on its exponential path. Accents widen the
-      // stroke outwards, so kicks cannot make the whole tunnel jump back.
-      const accent = 0.0065 * throb + 0.0085 * bass + 0.003 * mids + 0.002 * kick
-      const turn = ((motion % 96) * TAU / 96 + spin) % TAU
-      const twist = 0.32 * sine(motion, 40)
+      const accent = 0.015 * throb + 0.010 * bass + 0.001 * mids + 0.006 * kick
+      const turn = ((motion % 96) * TAU / 96 + spin * 0.10) % TAU
+      const twist = 0.27 * sine(motion, 40)
       for (let i = first; i <= base + 6; i++) {
         const depth = i - travel
         // Bound the twist at both ends instead of amplifying it with depth.
         const angle = turn + twist * Math.tanh(depth / 3)
-        this.frame(x, y, r * (1 + accent), r * (0.175 + accent), angle, i & 1)
+        // The inner rim always follows the same exponential. Cap the
+        // displacement of large outlines and taper tiny ones near the
+        // vanishing point. The response follows radius, never a layer index.
+        const scale = r / size
+        const swell = r * accent / (1 + 0.65 * scale + 0.04 / scale)
+        this.frame(x, y, r + swell, 0.175 * r + swell, angle, i & 1)
         // Fade in a solid outline rather than flickering at subpixel widths.
         const t = clamp(depth - 5)
         this.placement[this.count * 4 - 1] = t * t * (3 - 2 * t)
@@ -133,9 +138,10 @@ export class Geometry {
       // the local spacing keeps a black gap between neighboring ribbons.
       this.profile = 1
       this.sides = 320
-      const cycles = clamp(width / height * 0.78, 0.85, 3.2) + 0.16 * sine(motion, 12) + 0.25 * mids
-      const phase = TAU * motion / 8 + spin
-      const amplitude = height * (0.144 + 0.02 * sine(motion, 8) + 0.03 * bass + 0.015 * throb)
+      const cycles = clamp(width / height * 0.78, 0.85, 3.2) + 0.12 * sine(motion, 16) + 0.15 * mids
+      // The half- and three-quarter-speed harmonics repeat after four turns.
+      const phase = (TAU * motion / 12 + spin) % (4 * TAU)
+      const amplitude = height * (0.144 + 0.02 * sine(motion, 8) + 0.024 * bass + 0.009 * throb)
       const spread = height * 0.208 * expansion
       for (let i = 0; i < 9; i++) {
         const j = this.count++ * 4

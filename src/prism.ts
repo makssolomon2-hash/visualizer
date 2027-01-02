@@ -58,11 +58,6 @@ vec3 prismPoint(vec4 s, vec4 p, float t, float edge, out float colorMix) {
   vec3 axis = prismRotate(normal, angles);
   float height = length(center) + s.y;
   float facing = axis.z - height / 4.8;
-  // Hide the back of the shell to keep the spaces between panels clear.
-  if (facing <= 0.0) {
-    colorMix = -1.0;
-    return vec3(p.xy, 0.0);
-  }
   int pair = gl_VertexID / 2;
   int corner = pair % 4;
   vec3 v = (corner == 1 ? b : corner == 2 ? c : a) - center;
@@ -79,8 +74,9 @@ vec3 prismPoint(vec4 s, vec4 p, float t, float edge, out float colorMix) {
     v = v * cs + cross(normal, v) * sn;
   }
   float lift = rim >= 2 ? (0.016 + 0.072 * s.y) * smoothstep(0.0, 0.81, facing) : 0.0;
-  // Retract grazing panels to avoid a long flickering line at the silhouette.
-  float reveal = smoothstep(0.0, 0.095, facing);
+  // Ease panels into the silhouette. Behind it the vertices stay together
+  // at the panel center, so the back of the shell draws no fragments.
+  float reveal = smoothstep(0.0, 0.27, facing);
   vec3 q = axis * (height + lift) + prismRotate(v, angles) * (radius * reveal);
   float base = float(row % 2);
   colorMix = band == 1 ? -1.0 : band == 0 ? base : 1.0 - base;
