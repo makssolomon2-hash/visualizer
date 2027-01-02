@@ -112,48 +112,80 @@ function sceneProgram(gl: WebGL2RenderingContext) {
   }
 }
 
-// The upper square of each silent video is premultiplied color and the
-// lower square is its matte. Packing them in one frame prevents drift.
+// Keep each cat's poses and precomputed motion vectors resident on this
+// canvas. A running loop only changes uniforms, even on high-refresh screens.
 function catPass(gl: WebGL2RenderingContext) {
   const layer = program(gl, `#version 300 es
-    uniform vec3 bounds;
+    uniform vec4 bounds;
     out vec2 uv;
     void main() {
       uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-      vec2 pos = (uv - 0.5) * vec2(2.0, -2.0) * bounds.xy;
-      gl_Position = vec4(pos.x, pos.y + bounds.z, 0.0, 1.0);
+      gl_Position = vec4((uv - 0.5) * vec2(2.0, -2.0) * bounds.xy + bounds.zw, 0.0, 1.0);
     }`, `#version 300 es
     precision highp float;
-    uniform sampler2D frame;
+    uniform sampler2D poses;
+    uniform highp sampler2D flow;
+    uniform vec4 origins;
+    uniform vec3 grid;
     in vec2 uv;
     out vec4 color;
+
+    vec2 motion(vec2 p) {
+      // Signed displacements at 1.5 units per pixel on a 256px guide.
+      vec2 tc = (origins.xy + clamp(p, 0.006, 0.994)) * grid.xy;
+      return (texture(flow, tc).rg * 255.0 - 128.0) / 384.0;
+    }
+
     void main() {
-      vec2 tc = vec2(uv.x, clamp(uv.y, 0.001, 0.999) * 0.5);
-      float mask = texture(frame, tc + vec2(0, 0.5)).r;
-      float alpha = clamp((mask - 0.024) / 0.952, 0.0, 1.0);
-      vec3 rgb = texture(frame, tc).rgb;
-      color = vec4(min(rgb, vec3(alpha)), alpha);
+      float t = grid.z;
+      // The field lives halfway between poses. Trace both samples from
+      // that midpoint so fast edges move together instead of double exposing.
+      vec2 v = motion(uv + (0.5 - t) * motion(uv));
+      vec2 a = origins.xy + clamp(uv - t * v, 0.002, 0.998);
+      vec2 b = origins.zw + clamp(uv + (1.0 - t) * v, 0.002, 0.998);
+      color = mix(texture(poses, a * grid.xy), texture(poses, b * grid.xy), t);
     }`)
   const bounds = gl.getUniformLocation(layer, 'bounds')
-  const texture = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  const origins = gl.getUniformLocation(layer, 'origins')
+  const grid = gl.getUniformLocation(layer, 'grid')
+  gl.uniform1i(gl.getUniformLocation(layer, 'poses'), 0)
+  gl.uniform1i(gl.getUniformLocation(layer, 'flow'), 1)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-  let lastVideo: HTMLVideoElement | undefined
-  let lastFrame = -1
+
+  function upload(image: HTMLImageElement, premultiply: boolean) {
+    const texture = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+    return texture
+  }
+
+  const sheets = new WeakMap<CatClip, [WebGLTexture, WebGLTexture]>()
   return (clip: CatClip, width: number, height: number, top: number, area: number) => {
-    const video = clip.video
     gl.useProgram(layer)
-    const frame = video.getVideoPlaybackQuality?.().totalVideoFrames || Math.floor(video.currentTime * 30)
-    if (video !== lastVideo || frame !== lastFrame) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video)
-      lastFrame = frame
-      lastVideo = video
+    let pair = sheets.get(clip)
+    if (!pair) {
+      pair = [upload(clip.colors, true), upload(clip.flow, false)]
+      sheets.set(clip, pair)
     }
-    const size = clip.scale * Math.min(width, area)
-    gl.uniform3f(bounds, size / width, size / height, 1 - (2 * top + area) / height)
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, pair[1])
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, pair[0])
+
+    const { from, to, mix, lift } = clip.pose
+    const { columns, rows, centers, crop } = clip.info
+    const x = centers[from][0] + (centers[to][0] - centers[from][0]) * mix
+    const y = centers[from][1] + (centers[to][1] - centers[from][1]) * mix - lift
+    const unit = clip.scale * Math.min(width, area) / 768
+    gl.uniform4f(bounds, crop[0] * unit / width, crop[1] * unit / height,
+      2 * unit * x / width, 1 - (2 * (top + unit * y) + area) / height)
+    gl.uniform4f(origins, from % columns, Math.floor(from / columns), to % columns, Math.floor(to / columns))
+    gl.uniform3f(grid, 1 / columns, 1 / rows, mix)
     gl.enable(gl.BLEND)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.disable(gl.BLEND)
@@ -206,7 +238,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform4fv(uniforms.shape, mesh.shape, 0, mesh.count * 4)
       gl.uniform4fv(uniforms.placement, mesh.placement, 0, mesh.count * 4)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (mesh.sides + 1) * 2, mesh.count)
-      if (clip && clip.video.readyState >= 2 && !clip.video.error) {
+      if (clip) {
         drawCat ??= catPass(gl)
         if (depth) gl.disable(gl.DEPTH_TEST)
         drawCat(clip, width, height, top, area)

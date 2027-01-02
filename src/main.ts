@@ -76,10 +76,6 @@ for (const button of catButtons) {
   button.onclick = event => toggleCat(button.dataset.overlay as NonNullable<Overlay>, event.shiftKey)
 }
 
-function syncCats() {
-  cats.sync(deck.live.overlay, deck.preview?.overlay ?? null, playback.motion && !playback.paused)
-}
-
 function stepScene(direction: number, automatic = false) {
   const index = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
   choose(scenes[(index + direction + scenes.length) % scenes.length], false, automatic)
@@ -304,7 +300,6 @@ function changePlayback(control: 'pause' | 'motion' | 'pulse' | 'flash') {
   if (control === 'motion') playback.motion = !playback.motion
   if (control === 'pulse') playback.togglePulse()
   if (control === 'flash') playback.flash.enabled = !playback.flash.enabled
-  syncCats()
   lighting.block(playback.paused || projector.blackedOut)
 
   // A queued take waits for the next musical boundary after resuming.
@@ -338,7 +333,6 @@ function describe(look: Look) {
 function reflectLooks() {
   const projecting = projector.active
   const { preview, selected, live } = deck
-  syncCats()
   catButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.overlay === selected.overlay)))
   canvas.setAttribute('aria-label', 'Animated ' + sceneName(projecting ? selected : live))
   scenes.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.scene === selected.scene)))
@@ -592,7 +586,6 @@ const projector = new Projector(() => {
 }, notify)
 output.onclick = () => projector.open()
 window.addEventListener('pagehide', () => {
-  cats.sync(null, null, false)
   sources.close()
   audio.stop()
   projector.close()
@@ -642,6 +635,7 @@ function render() {
   }
   playback.advance(now, clock.motion(now), beat, down, signal, reaction.valueAsNumber * 0.01)
   const { live, preview } = deck
+  if (live.overlay || preview?.overlay) cats.motion.advance(beat, playback.motion && !playback.paused)
   playback.update(live)
   if (preview) playback.update(preview)
   const shade = lighting.background(now, beat, down, clock.bpm)

@@ -108,7 +108,9 @@ Click **Scuba** or press **I** for the dancing kitten. Click **Dance** or press 
 
 Use **Shift + I** or **Shift + O** to try a cat privately. Press **G** to go live, **Enter** to take it on the next beat, or **Shift + Enter** to wait for the next bar. **Esc** cancels the preview. If a cat is already live, cue its own key to preview removing it.
 
-The clips loop at their original speed. **Pause** or turning off **Motion** freezes the video. **Blackout** hides it with the scene. The clips contain no sound and leave the DJ input alone. Both are embedded in the portable HTML, so it works without the source videos.
+The cats use short, silent loops cut from the original clips. Scuba bounces on every beat. Dance spins once on each of the first three beats, then stands and hops on the fourth. Both follow the same four-beat bar as the stage, including tempo edits, tap tempo and Auto Sync. Press **Space** or **S** on the first beat of a phrase to line up the bar. Cueing a cat mid-song picks up the current beat.
+
+**Pause** or turning off **Motion** holds the pose. Resuming rejoins the current beat. **Blackout** hides the cat with the scene. Both loops are embedded in the portable HTML and leave the DJ input alone.
 
 ## Cue a change from the laptop
 
@@ -211,7 +213,8 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/lighting.ts` handles white mode and the synced or momentary background strobe.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
-- `src/cats.ts` shares a muted decoder per clip across both windows and the cue monitor. Each H.264 file in `src/media/` packs premultiplied color above an opacity mask. The renderer composites them in a second WebGL pass only while a cat is visible.
+- `src/cat-motion.ts` samples both cats from the beat clock. Each WebGL canvas uploads each cat's pose sheet and motion map once on first use. The shader interpolates between poses at the display frame rate. Fast turns can look a little softer between source frames.
+- `scripts/prepare-motion.py` regenerates the checked-in sheets from the silent, masked MP4s in `src/media/`. This optional offline step needs Python, NumPy and OpenCV with WebP and DIS optical flow. Run `python scripts/prepare-motion.py` only when editing the source frames. The normal build uses the generated WebP, PNG and JSON files directly.
 - `src/scene-cycle.ts` schedules scene changes by elapsed time or musical bars.
 - `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.
 - `src/source-menu.ts` and `src/audio-input.ts` select and capture a microphone, shared audio or a specific mixer input. Hiding controls leaves capture active.
