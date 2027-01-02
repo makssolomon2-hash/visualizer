@@ -76,6 +76,18 @@
         <button data-scene="iris" aria-label="Iris" title="Iris (6)" aria-pressed="false">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 3.4 4 5.1 3 1.8v3.4l-3 1.8-3-1.8v-3.4l3-1.8m3.3-5.3L15 10m6.3-1.4L15 13.7m1 6.9-4-5.1m-3.3 5.3.3-7.1m-6.3 1.7L9 10.3"/></svg>
         </button>
+        <button data-scene="knot" aria-label="Knot" title="Knot (7)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M9 10C7 6 9 2 12 2c5 0 4 9-2 15-6 6-10 0-7-4 3-4 11-2 16 1m-4-4c3-1 7 2 7 6 0 5-7 4-11-3"/></svg>
+        </button>
+        <button data-scene="prism" aria-label="Prism" title="Prism (8)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="m12 2 9 6v9l-9 5-9-5V8ZM3 8h18l-9 9Zm0 9h18M12 2 8 8m4-6 4 6m-4 9v5"/></svg>
+        </button>
+        <button data-scene="dunes" aria-label="Dunes" title="Dunes (9)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 14 0M5 9h14M2 15q5-4 10 0t10 0M2 19q5-4 10 0t10 0"/></svg>
+        </button>
+        <button data-scene="kaleidoscope" aria-label="Kaleidoscope" title="Kaleidoscope (0)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="m12 1 3 5 5-2-2 5 5 3-5 3 2 5-5-2-3 5-3-5-5 2 2-5-5-3 5-3-2-5 5 2ZM12 8l4 4-4 4-4-4Z"/></svg>
+        </button>
         <button id="palette" aria-label="Color palette" aria-expanded="false" aria-controls="palettes" title="Color palette (C)">
           <span class="swatch"></span><svg viewBox="0 0 12 12"><path d="m2 8 4-4 4 4"/></svg>
         </button>
@@ -86,10 +98,16 @@
           <svg viewBox="0 0 24 24"><path d="M3 11V8a3 3 0 0 1 3-3h14m-3-3 3 3-3 3M21 13v3a3 3 0 0 1-3 3H4m3-3-3 3 3 3"/></svg>
           Cycle
         </button>
-        <select id="cycleTime" title="Time per scene" aria-label="Time per scene">
-          <option value="5">5s</option><option value="10">10s</option>
-          <option value="15">15s</option><option value="30" selected>30s</option>
-          <option value="60">1m</option><option value="120">2m</option><option value="300">5m</option>
+        <select id="cycleTime" title="Time or bars per scene" aria-label="Time or bars per scene">
+          <optgroup label="Time">
+            <option value="5">5s</option><option value="10">10s</option>
+            <option value="15">15s</option><option value="30" selected>30s</option>
+            <option value="60">1m</option><option value="120">2m</option><option value="300">5m</option>
+          </optgroup>
+          <optgroup label="4 beats per bar">
+            <option value="4b">4 bars</option><option value="8b">8 bars</option>
+            <option value="16b">16 bars</option><option value="32b">32 bars</option>
+          </optgroup>
         </select>
       </section>
       <section class="lighting" aria-label="Background lighting">
@@ -113,7 +131,13 @@
       <div class="tempo">
         <div class="fader">
           <div class="readout">
+            <button id="bpmDown" title="Lower BPM (←) · Shift for 5" aria-label="Lower BPM">
+              <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+            </button>
             <label for="bpm"><input id="bpm" type="number" inputmode="numeric" min="60" max="220" step="1" value="128" aria-label="BPM">BPM</label>
+            <button id="bpmUp" title="Raise BPM (→) · Shift for 5" aria-label="Raise BPM">
+              <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
             <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           </div>
           <input id="tempo" type="range" min="60" max="220" step="1" value="128" aria-label="Tempo in BPM">
@@ -240,7 +264,7 @@
           <h2>Cue &amp; take</h2>
           <ul>
             <li>Start or cancel preview <kbd>Q</kbd></li>
-            <li>Preview scene <kbd>Shift + 1–6</kbd></li>
+            <li>Preview scene <kbd>Shift + number</kbd></li>
             <li>Take now <kbd>G</kbd></li>
             <li>Take next beat <kbd>Enter</kbd></li>
             <li>Take next bar <kbd>Shift + Enter</kbd></li>
@@ -252,8 +276,10 @@
           <ul>
             <li>Hexagon tunnel <kbd>1</kbd></li>
             <li>Other scenes <kbd>2–6</kbd></li>
+            <li>Knot / Prism <kbd>7 / 8</kbd></li>
+            <li>Dunes / Kaleidoscope <kbd>9 / 0</kbd></li>
             <li>Cycle scenes <kbd>D</kbd></li>
-            <li>Previous / next scene <kbd>← / →</kbd></li>
+            <li>Previous / next scene <kbd>PgUp / PgDn</kbd></li>
             <li>Next / previous palette <kbd>C / Shift + C</kbd></li>
             <li>Blackout / restore <kbd>B</kbd></li>
             <li>Open output <kbd>P</kbd></li>
@@ -269,8 +295,8 @@
             <li>Tap tempo <kbd>T</kbd></li>
             <li>Sync downbeat <kbd>S / Space</kbd></li>
             <li>Auto sync <kbd>A</kbd></li>
-            <li>Adjust BPM by 1 <kbd>↓ / ↑</kbd></li>
-            <li>Adjust BPM by 5 <kbd>Shift + ↓ / ↑</kbd></li>
+            <li>Adjust BPM by 1 <kbd>← / → or ↓ / ↑</kbd></li>
+            <li>Adjust BPM by 5 <kbd>Shift + arrow</kbd></li>
           </ul>
         </section>
         <section>

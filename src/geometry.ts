@@ -1,4 +1,8 @@
 import { clamp } from './timing.ts'
+import { composeKnot } from './knot.ts'
+import { composePrism } from './prism.ts'
+import { composeDunes } from './dunes.ts'
+import { composeKaleidoscope } from './kaleidoscope.ts'
 
 export const TAU = 2 * Math.PI
 export const FRAME_LIMIT = 24
@@ -10,9 +14,14 @@ const layerRatio = 0.613
 const layerStep = -Math.log(layerRatio)
 
 export type Scene = 'triangles' | 'rings' | 'hexagons' | 'bloom' | 'waves' | 'iris'
+  | 'knot' | 'prism' | 'dunes' | 'kaleidoscope'
+
+const advanced = {
+  knot: composeKnot, prism: composePrism, dunes: composeDunes, kaleidoscope: composeKaleidoscope
+}
 
 export class Geometry {
-  // The last placement component holds a tunnel fade, blade width or wave index.
+  // Two vec4s per instance. All scenes place the vertical center in placement.y.
   readonly shape = new Float32Array(FRAME_LIMIT * 4)
   readonly placement = new Float32Array(FRAME_LIMIT * 4)
   count = 0
@@ -139,7 +148,7 @@ export class Geometry {
         this.placement[j + 2] = i % 2
         this.placement[j + 3] = (i - 4) / 4
       }
-    } else {
+    } else if (scene === 'iris') {
       // Blades alternate in length around an aperture that responds to bass.
       this.profile = 2
       this.sides = 96
@@ -153,6 +162,8 @@ export class Geometry {
         this.frame(x, y, tip, tip - aperture, turn + i * pitch, i % 2, bend)
         this.placement[i * 4 + 3] = pitch * (0.59 + 0.072 * throb + 0.10 * mids)
       }
+    } else {
+      advanced[scene](this, width, height, motion, spin, throb, bass, mids, kick)
     }
   }
 }

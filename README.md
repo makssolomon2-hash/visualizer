@@ -1,6 +1,6 @@
 # Triad
 
-Six audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the Hexagon Tunnel scene and the Apricot palette. Audio capture, flash accents and background strobe start off.
+Ten audio-reactive WebGL2 scenes with six color palettes, built with TypeScript and Vite. Triad has no runtime dependencies. It starts at 128 BPM with the Hexagon Tunnel scene and the Apricot palette. Audio capture, scene cycling, flash accents and background strobe start off.
 
 See the [DJ audio setup guide](AUDIO-SETUP.md) for Pioneer CDJ-2000 with the Allen & Heath Xone:92 and Serato DJ Lite or Pro with the Numark Mixtrack Platinum FX.
 
@@ -104,10 +104,10 @@ Full background reversals are limited to one every 460 ms at most. Faster patter
 
 ## Cue a change from the laptop
 
-**Cue** lets you try scenes and colors without changing what the audience sees. Press **Q** to start a preview. Press **Q** again to cancel it. Keep the controller window focused. Press **?** or click the keyboard icon to see the shortcuts. Outside Cue, **1–6** switch scenes immediately.
+**Cue** lets you try scenes and colors without changing what the audience sees. Press **Q** to start a preview. Press **Q** again to cancel it. Keep the controller window focused. Press **?** or click the keyboard icon to see the shortcuts. Outside Cue, the ten number keys switch scenes immediately.
 
 1. Press **Shift + 4** to preview Bloom while the audience continues seeing the current scene. You can also press **Q** or click **Cue** to start with a copy of the live scene.
-2. Try different scenes with **1–6** or **← / →**. Press **C** to change the preview palette. The Live and Cue labels show both choices.
+2. Try different scenes with **1–9**, **0** or **Page Up / Page Down**. Press **C** to change the preview palette. The Live and Cue labels show both choices.
 3. Use **G** to send the preview live immediately, **Enter** to wait for the next beat, or **Shift + Enter** to wait for the next four-beat bar. The highlighted control shows the selected timing.
 4. Press **Esc** to discard the preview and any pending change. Choosing a different scene or palette also clears a scheduled change so you can check your edit before sending it live.
 
@@ -127,9 +127,12 @@ Press **A** again, tap a tempo, or edit the BPM to take manual control. The inpu
 
 ## Scenes and colors
 
-Use the six scene buttons or press a number key. The current BPM, beat grid and Auto Sync settings carry over when you switch.
+Use the ten scene buttons or press a number key. The current BPM, beat grid and Auto Sync settings carry over when you switch.
 
-**Cycle** advances through the six scenes in order and loops back to the tunnel. Choose 5, 10, 15 or 30 seconds, or 1, 2 or 5 minutes. Press **D** or click **Cycle** to start or stop. It starts off with a 30-second interval. A small line under the button tracks progress. Each change lands on the first beat at or after the interval, even without audio.
+**Cycle** advances through all ten scenes in order, then loops back to the tunnel. Press **D** or click **Cycle** to start or stop. The line under the button shows progress. Choose an interval beside it.
+
+- **Time** offers 5, 10, 15 or 30 seconds, or 1, 2 or 5 minutes. The default is 30 seconds. Each change lands on the first beat at or after the interval, even without audio.
+- **Bars** offers 4, 8, 16 or 32 bars of four beats each. Press **Space** on beat one to set the phrase start. If you enable Cycle partway through a bar, the count starts at the next bar. Tempo changes stretch or shorten the interval. Syncing again or acquiring a new Auto BPM lock restarts the phrase.
 
 Choosing a scene manually restarts its timer. Pause and Blackout suspend the countdown. A private Cue takes priority and gives you a fresh interval after you take or cancel it. The selected palette stays in place.
 
@@ -141,6 +144,10 @@ Choosing a scene manually restarts its timer. Pause and Blackout suspend the cou
 | 4 | Bloom | Eight overlapping circles form a rotating flower that opens with the bass. |
 | 5 | Waves | Nine ribbons bend across the screen and swell on each beat. |
 | 6 | Iris | Sixteen curved blades spiral around a pulsing aperture. |
+| 7 | Knot | Striped ribbons weave over and under each other in a turning trefoil. |
+| 8 | Prism | Twenty triangular panels open in a wave around a rotating icosahedron. The mids twist the insets. |
+| 9 | Dunes | An orbiting moon circles a sliced sun above rolling layers of terrain. |
+| 0 | Kaleidoscope | Mirrored polygons fold around a rotating center, with diamonds opening in the gaps. |
 
 Click the split-color circle next to the scene icons to choose **Apricot**, **Glacier**, **Orchid**, **Citrus**, **Ember** or **Mono**. Press **C** to cycle forward or **Shift + C** to cycle backward, even with controls hidden. The colors fade over 280 ms. You can also use the arrow keys inside the picker, Enter to select or Escape to close it.
 
@@ -149,9 +156,10 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | Key | Action |
 | --- | --- |
 | ? | Show or close the shortcut guide. |
-| 1–6 / ← / → | Select a scene directly or cycle through them. |
+| 1–9, 0 | Select a scene directly. |
+| Page Up / Page Down | Previous or next scene. |
 | D | Start or stop timed scene changes. |
-| Q / Shift + 1–6 | Toggle Cue or load a specific scene into preview. |
+| Q / Shift + number | Toggle Cue or load a specific scene into preview. |
 | C / Shift + C | Next or previous palette. |
 | G | Take the preview live now. |
 | Enter / Shift + Enter | Take on the next beat or bar. |
@@ -162,7 +170,7 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | B | Black out or restore the live output. |
 | T | Tap tempo. Tap twice or more to set the BPM. |
 | S / Space | Sync the downbeat to this instant without resetting the rotation. |
-| ↓ / ↑ | Lower or raise BPM by one. Hold Shift for five. |
+| ← / → or ↓ / ↑ | Lower or raise BPM by one. Hold Shift for five. |
 | A | Toggle automatic tempo and beat tracking. |
 | M | Toggle the selected audio source. The icon lights up during capture. |
 | V | Show or hide the spectrum and reaction filter on the laptop. |
@@ -177,7 +185,7 @@ Click the split-color circle next to the scene icons to choose **Apricot**, **Gl
 | F | Toggle fullscreen in the active window. |
 | H | Hide or restore the panel. You can also tap the hidden stage to restore it. |
 
-Set the tempo from 60 to 220 using the slider or by typing in the number field. Press Enter to leave the field and resume shortcuts. Arrow keys adjust a focused slider. The four dots show the current beat in the bar. Tap or use Sync on the first beat of the track. The clock stays at your chosen tempo even in silence.
+Set the tempo from 60 to 220 with the slider, the clickable arrows beside the BPM number, or by typing in the number field. Hold **Shift** while clicking an arrow to step by five. A manual tempo change turns off Auto BPM. Press Enter to leave a number field and resume shortcuts. Arrow keys adjust a focused slider or navigate the open palette picker. The four dots show the current beat in the bar. Tap or use Sync on the first beat of the track. The clock stays at your chosen tempo even in silence.
 
 Sensitivity adjusts the input level used by the analyzer. Reaction scales the amount of audio-driven motion and brightness. At zero, the selected tempo still animates the visuals. Bass expands the shapes, mids add spin and change the spacing or arc openings, and highs lift the brightness. A new low-frequency attack adds a short pulse.
 
@@ -186,6 +194,7 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 ## Implementation
 
 - `src/geometry.ts` defines the layers and their motion in beat units.
+- `src/knot.ts`, `src/prism.ts`, `src/dunes.ts` and `src/kaleidoscope.ts` pair each scene's beat and audio controls with its vertex shader. Knot and Prism use depth testing for overlapping surfaces.
 - `src/palettes.ts` blends color pairs and applies audio brightness and flash accents once per frame for both displays.
 - `src/renderer.ts` generates paired vertices in a WebGL2 vertex shader. One instanced triangle strip draw renders a scene. The canvas adapts to sustained low frame rates.
 - `src/timing.ts` provides the tempo clock, tap estimator and flash rate limit.
@@ -193,7 +202,7 @@ Flash briefly brightens the selected colors on beats or kicks. It only affects t
 - `src/lighting.ts` handles white mode and the synced or momentary background strobe.
 - `src/tracker.ts` estimates tempo and beat timing from recent low-frequency attacks, allowing occasional skipped beats and extra notes.
 - `src/cues.ts` keeps the preview and live animations independent and schedules changes on the beat grid.
-- `src/scene-cycle.ts` times scene changes and waits for a beat.
+- `src/scene-cycle.ts` schedules scene changes by elapsed time or musical bars.
 - `src/projector.ts` renders the live animation in a separate WebGL2 canvas at the audience display's aspect ratio.
 - `src/source-menu.ts` and `src/audio-input.ts` select and capture a microphone, shared audio or a specific mixer input. Hiding controls leaves capture active.
 - `src/reaction-filter.ts` handles range selection. `src/spectrum.ts` measures in-range peaks and detects kicks for every source.

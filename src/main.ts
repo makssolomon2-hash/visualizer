@@ -56,17 +56,17 @@ function notify(message: string, persistent = false) {
   if (!persistent) noticeTimer = window.setTimeout(() => { notice.hidden = true }, 4300)
 }
 
-function choose(button: HTMLButtonElement, preview = false) {
-  cycle.restart(performance.now())
+function choose(button: HTMLButtonElement, preview = false, automatic = false) {
+  if (!automatic) cycle.restart(performance.now())
   if (preview) deck.begin()
   deck.selectScene(button.dataset.scene as Scene, playback.position)
   reflectLooks()
 }
 scenes.forEach(button => button.onclick = event => choose(button, event.shiftKey))
 
-function stepScene(direction: number) {
+function stepScene(direction: number, automatic = false) {
   const index = scenes.findIndex(button => button.dataset.scene === deck.selected.scene)
-  choose(scenes[(index + direction + scenes.length) % scenes.length])
+  choose(scenes[(index + direction + scenes.length) % scenes.length], false, automatic)
 }
 
 let cycleMeter = -1
@@ -83,7 +83,9 @@ cycleButton.onclick = () => {
   showCycle()
 }
 cycleTime.onchange = () => {
-  cycle.seconds = Number(cycleTime.value)
+  const interval = parseInt(cycleTime.value, 10)
+  cycle.bars = cycleTime.value.endsWith('b') ? interval : 0
+  if (!cycle.bars) cycle.seconds = interval
   cycle.restart(performance.now())
   showCycle()
   cycleTime.blur()
@@ -161,6 +163,11 @@ function changeBpm(value: number, now: number) {
   clock.change(value, now)
   showBpm()
 }
+function adjustTempo(direction: number, coarse: boolean) {
+  changeBpm(clock.bpm + direction * (coarse ? 5 : 1), performance.now())
+}
+byId('bpmDown').onclick = event => adjustTempo(-1, event.shiftKey)
+byId('bpmUp').onclick = event => adjustTempo(1, event.shiftKey)
 tempoControl.oninput = () => changeBpm(tempoControl.valueAsNumber, performance.now())
 bpm.onfocus = () => bpm.select()
 bpm.oninput = () => {
@@ -470,7 +477,9 @@ document.addEventListener('keydown', event => {
     return
   }
   if (key !== 'shift') tabNavigation = false
-  if (key.startsWith('arrow') && (event.target instanceof HTMLInputElement || !choices.hidden || sources.open)) return
+  if (key.startsWith('arrow') && ((event.target instanceof HTMLInputElement && event.target !== tempoControl) ||
+      !choices.hidden || sources.open)) return
+  if ((key === 'pageup' || key === 'pagedown') && event.target instanceof HTMLInputElement) return
   if (sources.open && key !== 'shift') {
     sources.close(true)
     if (key === 'escape') {
@@ -478,13 +487,13 @@ document.addEventListener('keydown', event => {
       return
     }
   }
-  if (event.repeat && !['arrowup', 'arrowdown', '[', ']', '=', '+', '-'].includes(key)) return
+  if (event.repeat && !key.startsWith('arrow') && !['[', ']', '=', '+', '-'].includes(key)) return
   // On most keyboards Shift changes the printed symbol on the number row.
-  const digit = /^(Digit|Numpad)[1-6]$/.test(event.code) ? event.code.slice(-1) : key
-  if (/^[1-6]$/.test(digit)) {
+  const digit = /^(Digit|Numpad)[0-9]$/.test(event.code) ? event.code.slice(-1) : key
+  if (/^[0-9]$/.test(digit)) {
     event.preventDefault()
     if (!choices.hidden) openPicker(false, true)
-    choose(scenes[Number(digit) - 1], event.shiftKey)
+    choose(scenes[(Number(digit) + 9) % 10], event.shiftKey)
     return
   }
   switch (key) {
@@ -510,9 +519,9 @@ document.addEventListener('keydown', event => {
       if (event.shiftKey) lighting.sync.click()
       else lighting.hold()
       break
-    case 'arrowleft': case 'arrowright': stepScene(key === 'arrowleft' ? -1 : 1); break
-    case 'arrowup': case 'arrowdown':
-      changeBpm(clock.bpm + (key === 'arrowup' ? 1 : -1) * (event.shiftKey ? 5 : 1), performance.now())
+    case 'pageup': case 'pagedown': stepScene(key === 'pageup' ? -1 : 1); break
+    case 'arrowleft': case 'arrowright': case 'arrowup': case 'arrowdown':
+      adjustTempo(key === 'arrowup' || key === 'arrowright' ? 1 : -1, event.shiftKey)
       break
     case '[': case ']': nudge(sens, key === '[' ? -5 : 5); break
     case '-': case '+': case '=': nudge(reaction, key === '-' ? -5 : 5); break
@@ -605,7 +614,7 @@ function render() {
   }
 
   if (cycle.enabled) {
-    if (cycle.advance(now, playback.paused || projector.blackedOut, !!deck.preview, down)) stepScene(1)
+    if (cycle.advance(now, playback.paused || projector.blackedOut, !!deck.preview, down, beat)) stepScene(1, true)
     showCycle()
   }
   playback.advance(now, clock.motion(now), beat, down, signal, reaction.valueAsNumber * 0.01)

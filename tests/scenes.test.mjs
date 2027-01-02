@@ -5,7 +5,7 @@ import { palettes, Palette } from '../src/palettes.ts'
 
 test('all scenes animate, respond to the mic, and stay within the WebGL batch', () => {
   const mesh = new Geometry()
-  const scenes = ['triangles', 'rings', 'hexagons', 'bloom', 'waves', 'iris']
+  const scenes = ['hexagons', 'triangles', 'rings', 'bloom', 'waves', 'iris', 'knot', 'prism', 'dunes', 'kaleidoscope']
   for (const scene of scenes) {
     function pose(beat, bass = 0, mid = 0, kick = 0) {
       mesh.compose(scene, 1920, 1080, beat, beat, 0, bass, mid, kick)
@@ -20,6 +20,29 @@ test('all scenes animate, respond to the mic, and stay within the WebGL batch', 
     assert.notDeepEqual(start, pose(1.25, 1), scene + ' bass')
     assert.notDeepEqual(start, pose(1.25, 0, 1), scene + ' mids')
     assert.notDeepEqual(start, pose(1.25, 0, 0, 1), scene + ' kick')
+  }
+})
+
+test('new scenes use bounded geometry through a long set and switching views preserves each pose', () => {
+  const mesh = new Geometry()
+  const poses = [['knot', 3, 9], ['prism', 4, 20], ['dunes', 5, 24], ['kaleidoscope', 6, 24]]
+  for (const [width, height] of [[320, 720], [3840, 2160], [224, 126]]) {
+    for (const [scene, profile, count] of poses) {
+      const sample = () => {
+        mesh.compose(scene, width, height, 1_000_000.1, null, 1844, 1, 1, 1)
+        assert.equal(mesh.profile, profile)
+        assert.equal(mesh.count, count)
+        assert.ok(mesh.count <= FRAME_LIMIT)
+        const n = count * 4
+        const values = [...mesh.shape.slice(0, n), ...mesh.placement.slice(0, n)]
+        assert.ok(values.every(Number.isFinite))
+        return values
+      }
+      const held = sample()
+      mesh.compose('hexagons', 1920, 1080, 15, 15, 0, 0, 0, 0)
+      assert.equal(mesh.profile, 0)
+      assert.deepEqual(sample(), held)
+    }
   }
 })
 

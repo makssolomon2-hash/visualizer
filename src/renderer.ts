@@ -1,4 +1,8 @@
 import { FRAME_LIMIT, type Geometry } from './geometry.ts'
+import { knotGLSL } from './knot.ts'
+import { prismGLSL } from './prism.ts'
+import { dunesGLSL } from './dunes.ts'
+import { kaleidoscopeGLSL } from './kaleidoscope.ts'
 
 const vertex = `#version 300 es
 precision highp float;
@@ -12,6 +16,16 @@ uniform vec3 secondary;
 uniform vec3 background;
 flat out vec3 ink;
 
+mat2 rotation(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, s, -s, c);
+}
+
+${knotGLSL}
+${prismGLSL}
+${dunesGLSL}
+${kaleidoscopeGLSL}
+
 void main() {
   vec4 s = shape[gl_InstanceID];
   vec4 p = placement[gl_InstanceID];
@@ -20,7 +34,21 @@ void main() {
   float t = float(gl_VertexID / 2) / sides;
   float edge = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
   vec2 point;
-  if (profile == 1) {
+  float depth = 0.0;
+  float colorMix = p.z;
+  if (profile == 3) {
+    vec3 knot = knotPoint(s, p, t, edge);
+    point = knot.xy;
+    depth = knot.z;
+  } else if (profile == 4) {
+    vec3 prism = prismPoint(s, p, t, edge, colorMix);
+    point = prism.xy;
+    depth = prism.z;
+  } else if (profile == 5) {
+    point = dunesPoint(s, p, t, edge);
+  } else if (profile == 6) {
+    point = kaleidoscopePoint(s, p, t, edge);
+  } else if (profile == 1) {
     // A mirrored pair of traveling waves modulates the shared band spacing.
     float u = (t - 0.5) * s.w;
     float phase = u - s.z;
@@ -40,8 +68,8 @@ void main() {
     }
     point = p.xy + radius * vec2(cos(angle), sin(angle));
   }
-  gl_Position = vec4((point / viewport * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
-  ink = mix(primary, secondary, p.z);
+  gl_Position = vec4((point / viewport * 2.0 - 1.0) * vec2(1.0, -1.0), depth, 1.0);
+  ink = colorMix < 0.0 ? background : mix(primary, secondary, colorMix);
   if (profile == 0) ink = mix(ink, background, p.w);
 }`
 
@@ -79,11 +107,12 @@ function program(gl: WebGL2RenderingContext) {
 
 export function createRenderer(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', {
-    antialias: true, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false
+    antialias: true, alpha: false, depth: true, stencil: false, preserveDrawingBuffer: false
   })
   if (!gl) throw new Error('WebGL2 is unavailable. Enable graphics acceleration or try another browser.')
   const uniforms = program(gl)
   gl.disable(gl.DITHER)
+  let depth = false
   return {
     resize(w: number, h: number, scale: number) {
       // Cap supersampling on very large displays. All coordinates stay in CSS pixels.
@@ -101,8 +130,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     draw(mesh: Geometry, ink: Float32Array, shade: number) {
       const rg = (9 + 246 * shade) / 255
       const blue = (8 + 247 * shade) / 255
+      const spatial = mesh.profile === 3 || mesh.profile === 4
+      if (spatial !== depth) {
+        depth = spatial
+        if (depth) gl.enable(gl.DEPTH_TEST)
+        else gl.disable(gl.DEPTH_TEST)
+      }
       gl.clearColor(rg, rg, blue, 1)
-      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.clear(depth ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT)
       gl.uniform3f(uniforms.background, rg, rg, blue)
       gl.uniform3fv(uniforms.primary, ink, 0, 3)
       if (shade > 0.5) gl.uniform3f(uniforms.secondary, 9 / 255, 9 / 255, 8 / 255)

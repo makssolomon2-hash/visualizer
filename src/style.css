@@ -146,6 +146,17 @@ svg {
   font-size: 12.5px;
 }
 output { color: var(--accent); font-size: 12px }
+.readout { justify-content: flex-start; gap: 4px }
+.readout button {
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  background: rgb(247 240 232 / 7%);
+  border-radius: 6px;
+}
+.readout button:hover { color: var(--accent); background: rgb(247 240 232 / 14%) }
+.readout svg { width: 15px; height: 15px; stroke-width: 2.2 }
+.tempo .fader { width: 172px }
 .readout label {
   display: inline-flex;
   align-items: baseline;
@@ -166,7 +177,7 @@ output { color: var(--accent); font-size: 12px }
 #bpm:focus-visible { outline: none; color: var(--accent) }
 input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0 }
 input::selection { color: var(--black); background: var(--accent) }
-.meter { display: flex; gap: 5px }
+.meter { display: flex; gap: 5px; margin-left: auto }
 .meter i { width: 5px; height: 5px; border-radius: 50%; background: rgb(247 240 232 / 22%) }
 .meter .lit { background: var(--accent) }
 
@@ -331,6 +342,7 @@ select {
   background: #201f1d;
 }
 select:hover { background: #2a2926 }
+#cycleTime { width: 71px }
 #cycle { position: relative; overflow: hidden }
 #cycle[aria-pressed=true]::after {
   content: "";
@@ -496,7 +508,7 @@ kbd {
   .keyGroups { grid-template-columns: 1fr }
 }
 
-@media (max-width: 2359px) {
+@media (max-width: 2639px) {
   :root { --gap: 14px; --space: 16px }
   .key { padding: 0 10px }
   .scenes button { width: 36px; min-width: 36px }
@@ -519,7 +531,7 @@ kbd {
   .tempo .fader { flex: 1 }
   #output { padding: 0 8px }
 }
-@media (max-width: 1220px) {
+@media (max-width: 1410px) {
   :root { --space: 10px; --gap: 8px }
   #output span, .tempo-buttons svg { display: none }
   #output { padding: 0 }
@@ -528,14 +540,15 @@ kbd {
   .fader { width: 104px }
   :is(.playback, .lighting, .cycle) button { width: 44px }
 }
-@media (min-width: 1016px) and (max-width: 1100px) {
+@media (min-width: 1161px) and (max-width: 1250px) {
   .fader { width: 96px }
   #source { width: 100px }
   #palette { width: 48px }
-  .scenes button { width: 32px }
+  .scenes button { width: 31px; min-width: 31px }
+  #dock .scenes { gap: 1px }
   :is(.lighting, .cycle) button { width: 40px }
 }
-@media (max-width: 1015px) {
+@media (max-width: 1160px) {
   #plotHint { display: none }
   :root { --bottom: max(env(safe-area-inset-bottom), 12px) }
   #dock {
@@ -546,11 +559,19 @@ kbd {
     gap: 7px;
   }
   #dock > div:not(.scenes) { margin-left: 0; padding-left: 0; border: 0 }
+  #dock .scenes { gap: 1px; min-width: 0 }
+  #dock [data-scene] { flex: 1; min-width: 0 }
+  #dock [data-scene] svg { width: min(19px, 85%) }
+  #palette { width: 42px; margin-left: 1px; gap: 3px }
   #sources:not([hidden]) { left: 50% }
   .cycle, .lighting { margin: 0 }
   :is(.cycle, .lighting) button { flex: 1; height: 36px }
   select { height: 32px }
   .fader { width: auto; min-width: 0; flex: 1 }
+  .readout { gap: 2px }
+  .meter { gap: 3px }
+  .tempo .fader { width: auto }
+  #cycleTime { width: 69px }
   #dock .audio { gap: 7px }
   #source { width: 112px }
   .key { height: 38px }
@@ -570,10 +591,10 @@ kbd {
   .bandLimits { margin: 0 }
   .bandLimits input { height: 24px }
 }
-@media (max-width: 449px), (max-height: 530px) and (min-width: 600px) and (max-width: 1015px) {
-  .scenes button { width: 32px; min-width: 30px }
+@media (max-width: 449px), (max-height: 530px) and (min-width: 600px) and (max-width: 1160px) {
   .actions button { width: 29px; min-width: 28px }
-  #palette { width: 48px }
+  #palette { width: 36px; min-width: 36px }
+  .swatch { width: 17px; height: 17px }
   #source { width: clamp(77px, 23vw, 96px); padding: 0 6px; gap: 3px }
   #mic, #spectrum { width: 32px; min-width: 32px }
   .tempo-buttons { gap: 4px }
@@ -584,23 +605,33 @@ kbd {
   #auto { width: 64px; font-size: 11px; padding: 0 }
   :is(.cycle, .lighting) button { min-width: 35px; font-size: 10px }
   select { font-size: 11px; padding: 0 2px }
+  #cycleTime { width: 60px }
   #cue { padding: 0 5px; min-width: 36px }
 }
-@media (max-width: 400px), (max-height: 530px) and (min-width: 600px) and (max-width: 1015px) {
+@media (max-width: 400px), (max-height: 530px) and (min-width: 600px) and (max-width: 1160px) {
   .audio .fader > span { flex-direction: column; align-items: flex-start }
   #peak { font-size: 11px }
   #source { width: 84px }
+}
+@media (max-width: 380px), (max-height: 530px) and (min-width: 600px) and (max-width: 710px) {
+  #dock .tempo { gap: 5px }
+  .readout button { min-width: 21px; width: 21px }
+  #bpm { font-size: 18px }
+  .readout label { font-size: 9px }
+  .meter { gap: 1px }
+  .meter i { width: 3px; height: 3px }
+  .tempo-buttons .key { padding-inline: 5px; font-size: 12px }
 }
 @media (max-height: 530px) and (min-width: 600px) {
   :root { --bottom: 8px }
   #dock { padding-block: 8px; gap: 5px 0 }
   #spectrumPlot { height: clamp(72px, 19dvh, 100px) }
 }
-@media (max-height: 530px) and (min-width: 600px) and (max-width: 1015px), (min-width: 850px) and (max-width: 1015px) {
+@media (max-height: 530px) and (min-width: 600px) and (max-width: 1160px), (min-width: 850px) and (max-width: 1160px) {
   #dock {
     grid-template-columns: auto 1fr calc(50% - 5px);
     grid-template-areas: "scenes scenes tempo" "cycle lighting audio" "actions actions actions";
-    width: min(97vw, 920px);
+    width: min(97vw, 1050px);
     padding: 8px;
     gap: 4px 10px;
   }
@@ -621,7 +652,7 @@ kbd {
   #dock { padding-inline: 8px }
   #dock .actions > button:not(#cue) { width: 24px; min-width: 24px }
   #dock .playback button { width: 28px; min-width: 27px }
-  .cycle button { width: 37px }
+  .cycle button { width: 36px }
   .lighting button { width: 36px }
   #dock .audio { gap: 5px }
   #source { width: 78px }
